@@ -1219,6 +1219,9 @@ function initHaloYtPlayer() {
 }
 
 function loadYouTubeIframeAPI() {
+    if (typeof window.hasHaloThirdPartyConsent === 'function' && !window.hasHaloThirdPartyConsent()) {
+        return;
+    }
     if (window.YT && window.YT.Player) {
         initHaloYtPlayer();
         return;
@@ -1241,6 +1244,12 @@ function loadYouTubeIframeAPI() {
         document.head.appendChild(tag);
     }
 }
+
+window.onHaloCookieConsentGranted = function() {
+    if (!haloAudioMuted && !ytPlaybackStartedThisSession) {
+        loadYouTubeIframeAPI();
+    }
+};
 
 function playHaloInfiniteTheme10Seconds() {
     if (haloAudioMuted) return false;

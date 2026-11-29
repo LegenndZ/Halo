@@ -8,6 +8,7 @@
 // ============================================================================
 
 import crypto from 'node:crypto';
+import { applyStrictCors, extractClientIp, checkRateLimit, verifyMasterAdminKey } from '../lib/security-utils.js';
 
 const FIRESTORE_BASE = 'https://firestore.googleapis.com/v1/projects/halomatch-d9240/databases/(default)/documents/artifacts/halomatch-d9240/public/data';
 const HOF_DOC_URL = `${FIRESTORE_BASE}/hallOfFameData/mainBoard`;
@@ -128,18 +129,19 @@ function formatResponse(entries, includePending) {
 }
 
 export default async function handler(req, res) {
-    res.setHeader('Access-Control-Allow-Origin', '*');
-    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    applyStrictCors(req, res, 'GET, POST, OPTIONS', 'x-admin-key');
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
 
     if (req.method === 'OPTIONS') return res.status(200).end();
 
     try {
         if (req.method === 'GET') {
-            const includePending = req.query?.includePending === '1';
+            const wantsPending = req.query?.includePending === '1';
+            if (wantsPending && !verifyMasterAdminKey(req)) {
+                return res.status(401).json({ ok: false, error: 'Acceso de administrador no autorizado.' });
+            }
             const board = await readHofBoard();
-            return res.status(200).json(formatResponse(board.entries, includePending));
+            return res.status(200).json(formatResponse(board.entries, wantsPending));
         }
 
         if (req.method !== 'POST') {
@@ -149,6 +151,23 @@ export default async function handler(req, res) {
         const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
         const action = String(body.action || '').trim();
         const now = Date.now();
+
+        if (action === 'approve' || action === 'add_approved' || action === 'delete') {
+            if (!verifyMasterAdminKey(req, body.adminKey)) {
+                return res.status(401).json({ ok: false, error: 'Acceso de administrador no autorizado.' });
+            }
+        } else if (action === 'register') {
+            const clientIp = extractClientIp(req);
+            const rl = checkRateLimit('hof-register', clientIp, 15, 10 * 60 * 1000);
+            if (!rl.allowed) {
+                res.setHeader('Retry-After', String(rl.retryAfterSec));
+                return res.status(429).json({
+                    ok: false,
+                    error: `Demasiados registros seguidos. Espera ${rl.retryAfterSec}s.`
+                });
+            }
+        }
+
         const board = await readHofBoard();
         let entries = Array.isArray(board.entries) ? [...board.entries] : [];
 
@@ -157,8 +176,17 @@ export default async function handler(req, res) {
             if (gamertag.length < 2) {
                 return res.status(400).json({ ok: false, error: 'Escribe tu Gamertag o Nombre (mínimo 2 caracteres).' });
             }
+            if (body.consentAccepted !== true) {
+                return res.status(400).json({
+                    ok: false,
+                    error: 'Debes autorizar la Política de Tratamiento de Datos antes de continuar.'
+                });
+            }
             const channel = normalizeChannel(body.channel);
             const message = normalizeMessage(body.message);
+            const policyVersion = String(body.policyVersion || 'privacidad-v1.0').trim().slice(0, 32) || 'privacidad-v1.0';
+            const acceptedAtUtc = new Date(now).toISOString();
+            const consentSource = channel === 'llave' ? 'donate-llave' : 'donate-wompi';
             const keyLower = gamertag.toLowerCase();
 
             const existingPending = entries.find((e) =>
@@ -173,6 +201,9 @@ export default async function handler(req, res) {
                 if (message) existingPending.message = message;
                 existingPending.createdAt = now;
                 existingPending.dateLabel = getColombiaDateLabel(now);
+                existingPending.policyVersion = policyVersion;
+                existingPending.acceptedAtUtc = acceptedAtUtc;
+                existingPending.consentSource = consentSource;
             } else {
                 entries.unshift({
                     id: `hof_${now}_${crypto.randomBytes(3).toString('hex')}`,
@@ -182,7 +213,10 @@ export default async function handler(req, res) {
                     status: 'pending',
                     createdAt: now,
                     approvedAt: 0,
-                    dateLabel: getColombiaDateLabel(now)
+                    dateLabel: getColombiaDateLabel(now),
+                    policyVersion,
+                    acceptedAtUtc,
+                    consentSource
                 });
             }
 
@@ -247,6 +281,7 @@ export default async function handler(req, res) {
 
         return res.status(400).json({ ok: false, error: 'Acción inválida.' });
     } catch (err) {
-        return res.status(500).json({ ok: false, error: err?.message || 'Error interno en Salón de la Fama.' });
+        console.error('[hall-of-fame] error:', err?.message || err);
+        return res.status(500).json({ ok: false, error: 'Error interno al procesar la solicitud.' });
     }
 }

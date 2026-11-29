@@ -6,6 +6,7 @@
 
 import fs from 'fs';
 import path from 'path';
+import { applyStrictCors } from '../lib/security-utils.js';
 
 const FORMATS = ['2v2', '3v3', '4v4'];
 const IMAGE_EXT_RE = /\.(png|jpe?g|webp)$/i;
@@ -89,8 +90,7 @@ function parseMapFilename(fileName) {
 }
 
 export default async function handler(req, res) {
-    res.setHeader('Access-Control-Allow-Origin', '*');
-    res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
+    applyStrictCors(req, res, 'GET, OPTIONS');
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
 
     if (req.method === 'OPTIONS') {

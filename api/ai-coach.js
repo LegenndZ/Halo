@@ -6,11 +6,11 @@
 // para que el cliente ejecute el Motor Determinista Táctico V2 sin interrupción.
 // ============================================================================
 
+import { applyStrictCors, extractClientIp, checkRateLimit } from '../lib/security-utils.js';
+
 export default async function handler(req, res) {
-    // Cabeceras CORS básicas para entorno Vercel / Preview
-    res.setHeader('Access-Control-Allow-Origin', '*');
-    res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    // Cabeceras CORS estrictas para entorno producción y vistas previas locales
+    applyStrictCors(req, res, 'POST, OPTIONS');
 
     if (req.method === 'OPTIONS') {
         return res.status(200).end();
@@ -21,6 +21,17 @@ export default async function handler(req, res) {
             ok: false,
             fallback: true,
             reason: 'METHOD_NOT_ALLOWED'
+        });
+    }
+
+    const clientIp = extractClientIp(req);
+    const rl = checkRateLimit('ai-coach', clientIp, 20, 10 * 60 * 1000);
+    if (!rl.allowed) {
+        res.setHeader('Retry-After', String(rl.retryAfterSec));
+        return res.status(429).json({
+            ok: false,
+            fallback: true,
+            reason: 'RATE_LIMITED'
         });
     }
 

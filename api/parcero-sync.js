@@ -5,6 +5,7 @@
 // ============================================================================
 
 import TEnginePkg from '../tournament-engine.js';
+import { applyStrictCors } from '../lib/security-utils.js';
 const TEngine = TEnginePkg?.default || TEnginePkg;
 
 const FIRESTORE_BASE = 'https://firestore.googleapis.com/v1/projects/halomatch-d9240/databases/(default)/documents/artifacts/halomatch-d9240/public/data';
@@ -188,9 +189,7 @@ async function syncWinnersToFirestore(tournament) {
 }
 
 export default async function handler(req, res) {
-    res.setHeader('Access-Control-Allow-Origin', '*');
-    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    applyStrictCors(req, res, 'GET, POST, OPTIONS');
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
 
     if (req.method === 'OPTIONS') return res.status(200).end();
@@ -343,6 +342,7 @@ export default async function handler(req, res) {
             unpinnedTotal
         });
     } catch (err) {
-        return res.status(500).json({ ok: false, error: err.message });
+        console.error('[parcero-sync] error:', err?.message || err);
+        return res.status(500).json({ ok: false, error: 'INTERNAL_ERROR' });
     }
 }

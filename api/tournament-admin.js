@@ -7,19 +7,12 @@
 // ============================================================================
 
 import crypto from 'node:crypto';
+import { applyStrictCors, extractClientIp, checkRateLimit, safeEquals } from '../lib/security-utils.js';
 
 const FIRESTORE_META_DOC = 'https://firestore.googleapis.com/v1/projects/halomatch-d9240/databases/(default)/documents/artifacts/halomatch-d9240/public/data/tournamentMeta/bracketTempAuth';
 
-function safeEquals(aStr, bStr) {
-    const a = Buffer.from(String(aStr || ''));
-    const b = Buffer.from(String(bStr || ''));
-    return a.length > 0 && a.length === b.length && crypto.timingSafeEqual(a, b);
-}
-
 export default async function handler(req, res) {
-    res.setHeader('Access-Control-Allow-Origin', '*');
-    res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    applyStrictCors(req, res, 'POST, OPTIONS');
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
 
     if (req.method === 'OPTIONS') {
@@ -27,6 +20,17 @@ export default async function handler(req, res) {
     }
     if (req.method !== 'POST') {
         return res.status(405).json({ ok: false, error: 'METHOD_NOT_ALLOWED' });
+    }
+
+    const clientIp = extractClientIp(req);
+    const rl = checkRateLimit('admin-login', clientIp, 8, 5 * 60 * 1000);
+    if (!rl.allowed) {
+        res.setHeader('Retry-After', String(rl.retryAfterSec));
+        return res.status(429).json({
+            ok: false,
+            error: 'RATE_LIMITED',
+            message: `Demasiados intentos. Espera ${rl.retryAfterSec}s antes de reintentar.`
+        });
     }
 
     const adminKey = String(process.env.TOURNAMENT_ADMIN_KEY || '').trim();

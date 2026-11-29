@@ -4,6 +4,8 @@
 // tournamentMeta/cancelledTournaments, desfija el mensaje y notifica en Discord.
 // ============================================================================
 
+import { applyStrictCors } from '../lib/security-utils.js';
+
 const FIRESTORE_BASE = 'https://firestore.googleapis.com/v1/projects/halomatch-d9240/databases/(default)/documents/artifacts/halomatch-d9240/public/data';
 
 function toFirestoreValue(val) {
@@ -44,9 +46,7 @@ function fromFirestoreValue(v) {
 }
 
 export default async function handler(req, res) {
-    res.setHeader('Access-Control-Allow-Origin', '*');
-    res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    applyStrictCors(req, res, 'POST, OPTIONS');
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
 
     if (req.method === 'OPTIONS') return res.status(200).end();
@@ -133,6 +133,7 @@ export default async function handler(req, res) {
             unpinned
         });
     } catch (err) {
-        return res.status(500).json({ ok: false, error: err.message });
+        console.error('[tournament-cancel] error:', err?.message || err);
+        return res.status(500).json({ ok: false, error: 'INTERNAL_ERROR' });
     }
 }

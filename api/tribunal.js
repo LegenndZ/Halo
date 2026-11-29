@@ -10,6 +10,7 @@
 // ============================================================================
 
 import crypto from 'node:crypto';
+import { applyStrictCors } from '../lib/security-utils.js';
 
 const FIRESTORE_BASE = 'https://firestore.googleapis.com/v1/projects/halomatch-d9240/databases/(default)/documents/artifacts/halomatch-d9240/public/data';
 const TRIBUNAL_DOC_URL = `${FIRESTORE_BASE}/tribunalData/activeTribunal`;
@@ -163,9 +164,7 @@ export function createTribunalHandler(customStore) {
     const store = customStore || createFirestoreStore();
 
     return async function handler(req, res) {
-        res.setHeader('Access-Control-Allow-Origin', '*');
-        res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-        res.setHeader('Access-Control-Allow-Headers', 'Content-Type, x-mock-ip');
+        applyStrictCors(req, res, 'GET, POST, OPTIONS', 'x-mock-ip');
         res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
 
         if (req.method === 'OPTIONS') return res.status(200).end();
