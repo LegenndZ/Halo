@@ -542,6 +542,66 @@ function getRequesterVoterKey(req, sessionUser) {
     return `ip:${hashVoterIp(clientIp)}`;
 }
 
+async function fetchTelemetryUrl(url, timeoutMs = 8500) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+    try {
+        const res = await fetch(url, {
+            signal: ctrl.signal,
+            headers: {
+                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+                'Accept': 'text/plain, text/html, application/json;q=0.9, */*;q=0.8'
+            }
+        });
+        clearTimeout(timer);
+        if (!res.ok) return '';
+        return await res.text();
+    } catch {
+        clearTimeout(timer);
+        return '';
+    }
+}
+
+function isUsableTelemetryText(txt) {
+    if (!txt || txt.length < 300) return false;
+    if (/Just a moment\.\.\.|Attention Required! \| Cloudflare|Verify you are human|Performing security verification/i.test(txt)) {
+        return false;
+    }
+    return /(KDR|K\/D|Accuracy|Kills|CSR|Matches|Ranked|Onyx|Diamond|Platinum|Damage)/i.test(txt);
+}
+
+async function fetchTelemetrySourceServer(targetUrl) {
+    const jinaUrl = `https://r.jina.ai/${targetUrl}`;
+    const txt1 = await fetchTelemetryUrl(jinaUrl, 9000);
+    if (isUsableTelemetryText(txt1)) return txt1.slice(0, 45000);
+
+    await new Promise((r) => setTimeout(r, 600));
+    const txt2 = await fetchTelemetryUrl(jinaUrl, 8500);
+    if (isUsableTelemetryText(txt2)) return txt2.slice(0, 45000);
+
+    const aoUrl = `https://api.allorigins.win/raw?url=${encodeURIComponent(targetUrl)}`;
+    const txt3 = await fetchTelemetryUrl(aoUrl, 6000);
+    if (isUsableTelemetryText(txt3)) return txt3.slice(0, 45000);
+
+    return (txt2 || txt1 || txt3 || '').slice(0, 45000);
+}
+
+async function runServerTelemetryLookup(rawTag) {
+    const cleanTag = String(rawTag || '').replace(/\s+/g, ' ').trim().slice(0, 32);
+    if (cleanTag.length < 2) return null;
+    const enc = encodeURIComponent(cleanTag);
+    const [spartanRecord, haloTracker, dataHive, leafApp] = await Promise.all([
+        fetchTelemetrySourceServer(`https://spartanrecord.com/service_record/${enc}`),
+        fetchTelemetrySourceServer(`https://halotracker.com/halo-infinite/profile/xbl/${enc}/overview`),
+        fetchTelemetrySourceServer(`https://halodatahive.com/Player/Infinite/${enc}`),
+        fetchTelemetrySourceServer(`https://leafapp.co/player/${enc}`)
+    ]);
+    return {
+        gamertag: cleanTag,
+        sources: { spartanRecord, haloTracker, dataHive, leafApp }
+    };
+}
+
 export default async function handler(req, res) {
     applyStrictCors(req, res, 'GET, POST, OPTIONS', 'x-admin-key');
     if (res.getHeader('Access-Control-Allow-Origin')) {
@@ -559,6 +619,28 @@ export default async function handler(req, res) {
 
     try {
         if (req.method === 'GET') {
+            const telemetryRaw = extractQueryParam(req, 'telemetryLookup');
+            if (telemetryRaw !== '') {
+                const clientIp = extractClientIp(req);
+                const rl = checkRateLimit('telemetry-lookup', clientIp, 25, 10 * 60 * 1000);
+                if (!rl.allowed) {
+                    res.setHeader('Retry-After', String(rl.retryAfterSec));
+                    return res.status(429).json({
+                        ok: false,
+                        error: `Demasiadas consultas de telemetría. Espera ${rl.retryAfterSec}s.`
+                    });
+                }
+                const result = await runServerTelemetryLookup(telemetryRaw);
+                if (!result) {
+                    return res.status(400).json({ ok: false, error: 'Gamertag inválido (2 a 32 caracteres).' });
+                }
+                return res.status(200).json({
+                    ok: true,
+                    gamertag: result.gamertag,
+                    sources: result.sources
+                });
+            }
+
             const lookupRaw = extractQueryParam(req, 'lookupMatch');
             if (lookupRaw !== '') {
                 const matchCode = normalizeMatchCode(lookupRaw);

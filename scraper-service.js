@@ -571,9 +571,9 @@ window.parseTelemetryFromPastedText = function(rawText, gamertag = '') {
 };
 
 // ============================================================================
-// 3. CONSULTA DE FUENTES EXTERNAS VÍA PROXIES CORS CON TIMEOUT EXTENDIDO (7.5s)
+// 3. CONSULTA DE FUENTES EXTERNAS VÍA PROXIES CORS CON DOBLE REINTENTO (15s)
 // ============================================================================
-async function fetchSourceWithFallbackProxies(targetUrl, timeoutMs = 7500, gamertag = '') {
+async function fetchSourceWithFallbackProxies(targetUrl, timeoutMs = 15000, gamertag = '') {
     const fetchText = async (proxyUrl, customTimeout = timeoutMs) => {
         const ctrl = new AbortController();
         const timer = setTimeout(() => ctrl.abort(), customTimeout);
@@ -591,27 +591,64 @@ async function fetchSourceWithFallbackProxies(targetUrl, timeoutMs = 7500, gamer
         }
     };
 
-    // Intento 1: Jina Reader con 7500ms para permitir hidratación de SPAs (SpartanRecord / HaloDataHive)
+    // Intento 1: Jina Reader con timeout extendido (15s) para hidratación de SPAs
     const jinaUrl = `https://r.jina.ai/${targetUrl}`;
     const txt1 = await fetchText(jinaUrl, timeoutMs);
     const parsed1 = parseTelemetryFromSourceText(txt1, { allowShortSnippet: false, gamertag });
     if (parsed1) return parsed1;
 
-    // Intento 2: AllOrigins Raw Proxy
+    // Intento 2: Pausa breve (900ms) + segundo intento a Jina Reader
+    await new Promise(r => setTimeout(r, 900));
+    const txt1Retry = await fetchText(jinaUrl, timeoutMs);
+    const parsed1Retry = parseTelemetryFromSourceText(txt1Retry, { allowShortSnippet: false, gamertag });
+    if (parsed1Retry) return parsed1Retry;
+
+    // Intento 3: AllOrigins Raw Proxy (8.5s)
     const aoUrl = `https://api.allorigins.win/raw?url=${encodeURIComponent(targetUrl)}`;
-    const txt2 = await fetchText(aoUrl, 4500);
+    const txt2 = await fetchText(aoUrl, 8500);
     const parsed2 = parseTelemetryFromSourceText(txt2, { allowShortSnippet: false, gamertag });
     if (parsed2) return parsed2;
 
-    // Intento 3: CodeTabs Proxy
+    // Intento 4: CodeTabs Proxy (8.5s)
     const ctUrl = `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(targetUrl)}`;
-    const txt3 = await fetchText(ctUrl, 4500);
+    const txt3 = await fetchText(ctUrl, 8500);
     const parsed3 = parseTelemetryFromSourceText(txt3, { allowShortSnippet: false, gamertag });
     if (parsed3) return parsed3;
 
     return null;
 }
 window.fetchSourceWithFallbackProxies = fetchSourceWithFallbackProxies;
+
+async function fetchServerTelemetryBundle(cleanTag, timeoutMs = 22000) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+    try {
+        const res = await fetch(`/api/community-hub?telemetryLookup=${encodeURIComponent(cleanTag)}`, {
+            signal: ctrl.signal,
+            cache: 'no-store'
+        });
+        clearTimeout(timer);
+        if (!res.ok) return null;
+        const data = await res.json();
+        return (data && data.ok && data.sources) ? data.sources : null;
+    } catch (e) {
+        clearTimeout(timer);
+        return null;
+    }
+}
+
+function pickBestParsedSource(a, b) {
+    if (!a) return b || null;
+    if (!b) return a;
+    const score = (p) => (
+        (p.csr !== null ? 4 : 0) +
+        (p.kd !== null ? 2 : 0) +
+        (p.dmg !== null ? 2 : 0) +
+        (p.acc !== null ? 1 : 0) +
+        (p.matchesPlayed !== null ? 1 : 0)
+    );
+    return score(b) > score(a) ? b : a;
+}
 
 // ============================================================================
 // 4. CACHÉ INTELIGENTE L1 (LocalStorage) + L2 (Cloud Firestore) CON TTL 24H
@@ -754,22 +791,53 @@ window.fetchDualTelemetryForGamertag = async function(rawGamertag, options = { a
     const normKey = window.normalizeSpartanKey(cleanTag);
     const existingRosterPlayer = (window.roster || []).find(p => window.normalizeSpartanKey(p.name) === normKey);
 
-    // 1. Consultar simultáneamente las 3 páginas oficiales con timeout extendido (7500ms)
+    // 1. Consultar simultáneamente respaldo en servidor Vercel + las 3 páginas en navegador (15s + reintento)
     const encodedTag = encodeURIComponent(cleanTag);
     const srTarget = `https://spartanrecord.com/service_record/${encodedTag}`;
     const dhTarget = `https://halodatahive.com/Player/Infinite/${encodedTag}`;
     const htTarget = `https://halotracker.com/halo-infinite/profile/xbl/${encodedTag}/overview`;
 
-    const [srParsed, dhParsed, htParsed] = await Promise.all([
-        fetchSourceWithFallbackProxies(srTarget, 7500, cleanTag),
-        fetchSourceWithFallbackProxies(dhTarget, 7500, cleanTag),
-        fetchSourceWithFallbackProxies(htTarget, 7500, cleanTag)
+    const [serverSources, browserSrParsed, browserDhParsed, browserHtParsed] = await Promise.all([
+        fetchServerTelemetryBundle(cleanTag, 22000),
+        fetchSourceWithFallbackProxies(srTarget, 15000, cleanTag),
+        fetchSourceWithFallbackProxies(dhTarget, 15000, cleanTag),
+        fetchSourceWithFallbackProxies(htTarget, 15000, cleanTag)
     ]);
+
+    const srvSrParsed = serverSources?.spartanRecord
+        ? parseTelemetryFromSourceText(serverSources.spartanRecord, { allowShortSnippet: false, gamertag: cleanTag })
+        : null;
+    const srvDhParsed = serverSources?.dataHive
+        ? parseTelemetryFromSourceText(serverSources.dataHive, { allowShortSnippet: false, gamertag: cleanTag })
+        : null;
+    const srvHtParsed = serverSources?.haloTracker
+        ? parseTelemetryFromSourceText(serverSources.haloTracker, { allowShortSnippet: false, gamertag: cleanTag })
+        : null;
+    const srvLeafParsed = serverSources?.leafApp
+        ? parseTelemetryFromSourceText(serverSources.leafApp, { allowShortSnippet: false, gamertag: cleanTag })
+        : null;
+
+    let srParsed = pickBestParsedSource(browserSrParsed, srvSrParsed);
+    const dhParsed = pickBestParsedSource(browserDhParsed, srvDhParsed);
+    let htParsed = pickBestParsedSource(browserHtParsed, srvHtParsed);
+
+    // Reintento profundo final contra SpartanRecord + HaloTracker (16s) si ambas capas dieron 0
+    if (!srParsed && !dhParsed && !htParsed && !srvLeafParsed) {
+        const [retrySr, retryHt] = await Promise.all([
+            fetchSourceWithFallbackProxies(srTarget, 16000, cleanTag),
+            fetchSourceWithFallbackProxies(htTarget, 16000, cleanTag)
+        ]);
+        srParsed = pickBestParsedSource(srParsed, retrySr);
+        htParsed = pickBestParsedSource(htParsed, retryHt);
+    }
 
     const validSources = [];
     if (srParsed) validSources.push({ key: 'spartanRecord', name: 'SpartanRecord', data: srParsed });
     if (dhParsed) validSources.push({ key: 'dataHive', name: 'HaloDataHive', data: dhParsed });
     if (htParsed) validSources.push({ key: 'haloTracker', name: 'Halo Tracker', data: htParsed });
+    if (validSources.length < 3 && srvLeafParsed) {
+        validSources.push({ key: 'leafApp', name: 'LeafApp', data: srvLeafParsed });
+    }
 
     // 2. Si no respondió ninguna de las 3 en vivo, consultar Perfiles HCS Verificados y Caché L1/L2 (Firestore)
     if (validSources.length === 0) {
