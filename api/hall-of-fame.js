@@ -12,6 +12,8 @@ import { applyStrictCors, extractClientIp, checkRateLimit, verifyMasterAdminKey 
 
 const FIRESTORE_BASE = 'https://firestore.googleapis.com/v1/projects/halomatch-d9240/databases/(default)/documents/artifacts/halomatch-d9240/public/data';
 const HOF_DOC_URL = `${FIRESTORE_BASE}/hallOfFameData/mainBoard`;
+const TOURNAMENT_WINNERS_COL_URL = `${FIRESTORE_BASE}/tournamentWinners`;
+const TOURNAMENT_MVPS_DOC_URL = `${FIRESTORE_BASE}/communityHubData/tournamentMvps`;
 const MAX_ENTRIES = 250;
 const DEDUP_WINDOW_MS = 10 * 60 * 1000;
 
@@ -109,7 +111,106 @@ async function writeHofBoard(entries) {
     return trimmed;
 }
 
-function formatResponse(entries, includePending) {
+export function buildTournamentHall(winnerDocs, mvpsByTournament = {}) {
+    const winners = Array.isArray(winnerDocs) ? winnerDocs : [];
+    const mvpsMap = mvpsByTournament && typeof mvpsByTournament === 'object' ? mvpsByTournament : {};
+
+    const rankMentions = (mentions) => {
+        const counts = new Map();
+        for (const m of (Array.isArray(mentions) ? mentions : [])) {
+            if (!m || !m.mvpGamertag) continue;
+            const gt = normalizeGamertag(m.mvpGamertag);
+            const key = gt.toLowerCase();
+            if (!key) continue;
+            const ts = Number(m.createdAt || 0);
+            const prev = counts.get(key);
+            if (!prev) {
+                counts.set(key, { gamertag: gt, count: 1, latestAt: ts });
+            } else {
+                prev.count += 1;
+                if (ts > prev.latestAt) {
+                    prev.latestAt = ts;
+                    prev.gamertag = gt;
+                }
+            }
+        }
+        return Array.from(counts.values())
+            .sort((a, b) => (b.count !== a.count ? b.count - a.count : b.latestAt - a.latestAt))
+            .map(({ gamertag, count }) => ({ gamertag, count }));
+    };
+
+    return winners
+        .filter((w) => w && (w.tournamentId || w.teamName || w.winnerTeamName))
+        .map((w) => {
+            const tournamentId = String(w.tournamentId || '').trim().toUpperCase();
+            const mvpEntry = mvpsMap[tournamentId] || null;
+            const mvpRanking = Array.isArray(mvpEntry?.mentions)
+                ? rankMentions(mvpEntry.mentions)
+                : (Array.isArray(mvpEntry?.mvpRanking) ? mvpEntry.mvpRanking : []);
+            const topMvp = mvpRanking.length > 0 ? mvpRanking[0] : (mvpEntry?.topMvp || null);
+
+            const parsedDateMs = w.finishedAt
+                ? Number(w.finishedAt)
+                : (w.date ? Date.parse(`${String(w.date)}T12:00:00Z`) : 0);
+            const finishedAt = Number.isFinite(parsedDateMs) && parsedDateMs > 0 ? parsedDateMs : 0;
+
+            const rawPlayers = Array.isArray(w.winnerPlayers)
+                ? w.winnerPlayers
+                : (Array.isArray(w.players) ? w.players : []);
+            const winnerPlayers = rawPlayers
+                .map((p) => normalizeGamertag(typeof p === 'string' ? p : (p?.gamertag || p?.name || '')))
+                .filter(Boolean);
+
+            return {
+                tournamentId,
+                tournamentName: String(w.tournamentName || `Torneo ${tournamentId || 'HCS'}`),
+                winnerTeamName: String(w.winnerTeamName || w.teamName || 'Equipo Campeón'),
+                winnerPlayers,
+                format: String(w.format || ''),
+                finishedAt,
+                dateLabel: w.dateLabel || (finishedAt ? getColombiaDateLabel(finishedAt) : String(w.date || '')),
+                topMvp,
+                mvpRanking
+            };
+        })
+        .sort((a, b) => Number(b.finishedAt || 0) - Number(a.finishedAt || 0));
+}
+
+async function readTournamentHallData() {
+    try {
+        const [winnersRes, mvpsRes] = await Promise.allSettled([
+            fetch(`${TOURNAMENT_WINNERS_COL_URL}?pageSize=100&t=${Date.now()}`, { cache: 'no-store' }),
+            fetch(`${TOURNAMENT_MVPS_DOC_URL}?t=${Date.now()}`, { cache: 'no-store' })
+        ]);
+
+        const winnerDocs = [];
+        if (winnersRes.status === 'fulfilled' && winnersRes.value.ok) {
+            const json = await winnersRes.value.json().catch(() => null);
+            const docs = Array.isArray(json?.documents) ? json.documents : [];
+            for (const doc of docs) {
+                if (doc && doc.fields) {
+                    const parsed = fromFirestoreValue({ mapValue: { fields: doc.fields } });
+                    if (parsed) winnerDocs.push(parsed);
+                }
+            }
+        }
+
+        let mvpsByTournament = {};
+        if (mvpsRes.status === 'fulfilled' && mvpsRes.value.ok) {
+            const json = await mvpsRes.value.json().catch(() => null);
+            const parsed = json && json.fields ? fromFirestoreValue({ mapValue: { fields: json.fields } }) : null;
+            if (parsed && parsed.byTournament && typeof parsed.byTournament === 'object') {
+                mvpsByTournament = parsed.byTournament;
+            }
+        }
+
+        return buildTournamentHall(winnerDocs, mvpsByTournament);
+    } catch {
+        return [];
+    }
+}
+
+function formatResponse(entries, includePending, tournamentHall = undefined) {
     const approved = entries
         .filter((e) => e && e.status === 'approved')
         .sort((a, b) => Number(b.approvedAt || b.createdAt || 0) - Number(a.approvedAt || a.createdAt || 0));
@@ -120,12 +221,16 @@ function formatResponse(entries, includePending) {
             .sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0))
         : [];
 
-    return {
+    const out = {
         ok: true,
         approved,
         pending,
         totalApproved: approved.length
     };
+    if (Array.isArray(tournamentHall)) {
+        out.tournamentHall = tournamentHall;
+    }
+    return out;
 }
 
 export default async function handler(req, res) {
@@ -140,8 +245,11 @@ export default async function handler(req, res) {
             if (wantsPending && !verifyMasterAdminKey(req)) {
                 return res.status(401).json({ ok: false, error: 'Acceso de administrador no autorizado.' });
             }
-            const board = await readHofBoard();
-            return res.status(200).json(formatResponse(board.entries, wantsPending));
+            const [board, tournamentHall] = await Promise.all([
+                readHofBoard(),
+                readTournamentHallData()
+            ]);
+            return res.status(200).json(formatResponse(board.entries, wantsPending, tournamentHall));
         }
 
         if (req.method !== 'POST') {

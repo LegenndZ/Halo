@@ -586,6 +586,7 @@ window.tryFetchHybridGeminiCoachEnrichment = async function(stats, basePlan) {
     try {
         const resp = await fetch('/api/ai-coach', {
             method: 'POST',
+            credentials: 'same-origin',
             headers: { 'Content-Type': 'application/json' },
             signal: controller.signal,
             body: JSON.stringify({
@@ -617,6 +618,14 @@ window.tryFetchHybridGeminiCoachEnrichment = async function(stats, basePlan) {
             })
         });
         clearTimeout(timer);
+        if (resp.status === 401) {
+            const errJson = await resp.json().catch(() => ({}));
+            const msg = errJson?.message || 'Inicia sesión con Google para usar el Coach IA.';
+            if (window.HaloCommunityHub && typeof window.HaloCommunityHub.openGoogleWelcomeModal === 'function') {
+                window.HaloCommunityHub.openGoogleWelcomeModal(msg);
+            }
+            return null;
+        }
         if (!resp.ok) return null;
         const json = await resp.json();
         const enrichmentPayload = json?.data || json?.enrichment;
@@ -1814,6 +1823,21 @@ ${plan.configAdvice}
             plan.communicationAdvice = enrichment.communicationAdvice;
         }
     }).catch(() => {});
+
+    // Gancho opcional para guardar snapshot en el historial de Pase Spartan (solo si inició sesión con Google)
+    try {
+        if (window.HaloCommunityHub && typeof window.HaloCommunityHub.saveCoachSnapshot === 'function') {
+            window.HaloCommunityHub.saveCoachSnapshot({
+                gamertag: stats.gamertag,
+                kd: stats.kd,
+                accuracy: stats.acc,
+                damage: stats.dmgPerMatch,
+                rank: stats.rank,
+                pts: stats.pts,
+                csr: stats.csr
+            });
+        }
+    } catch (e) {}
 };
 
 // ============================================================================

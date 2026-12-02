@@ -6,11 +6,14 @@
 // para que el cliente ejecute el Motor Determinista Táctico V2 sin interrupción.
 // ============================================================================
 
-import { applyStrictCors, extractClientIp, checkRateLimit } from '../lib/security-utils.js';
+import { applyStrictCors, extractClientIp, checkRateLimit, readGoogleSessionFromReq } from '../lib/security-utils.js';
 
 export default async function handler(req, res) {
     // Cabeceras CORS estrictas para entorno producción y vistas previas locales
     applyStrictCors(req, res, 'POST, OPTIONS');
+    if (res.getHeader('Access-Control-Allow-Origin')) {
+        res.setHeader('Access-Control-Allow-Credentials', 'true');
+    }
 
     if (req.method === 'OPTIONS') {
         return res.status(200).end();
@@ -21,6 +24,16 @@ export default async function handler(req, res) {
             ok: false,
             fallback: true,
             reason: 'METHOD_NOT_ALLOWED'
+        });
+    }
+
+    const googleUser = readGoogleSessionFromReq(req);
+    if (!googleUser || !googleUser.uid) {
+        return res.status(401).json({
+            ok: false,
+            fallback: false,
+            error: 'GOOGLE_AUTH_REQUIRED',
+            message: 'Inicia sesión con Google para usar el Coach IA.'
         });
     }
 

@@ -872,6 +872,377 @@ html, body {
 }
 
 /* ========================================================= */
+/* HUB COMUNIDAD HALO MATCH — ESTÉTICA TÁCTICA HUD V3        */
+/* ========================================================= */
+.ch-shell {
+    position: relative;
+    width: 100%;
+    max-width: 100%;
+    overflow-x: clip;
+}
+
+.ch-lobby-bar {
+    background: linear-gradient(135deg, rgba(3, 11, 22, 0.94) 0%, rgba(5, 22, 43, 0.92) 55%, rgba(4, 18, 36, 0.95) 100%);
+    border: 1px solid rgba(0, 229, 255, 0.55);
+    box-shadow: 0 0 24px rgba(0, 229, 255, 0.16), inset 0 0 22px rgba(0, 229, 255, 0.08);
+    border-radius: 14px;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+}
+
+.ch-card {
+    background: linear-gradient(160deg, rgba(5, 22, 43, 0.92) 0%, rgba(3, 11, 22, 0.96) 100%);
+    border: 1px solid rgba(0, 229, 255, 0.34);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.65), inset 0 0 18px rgba(0, 229, 255, 0.06);
+    border-radius: 14px;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+}
+
+.ch-card-nemesis {
+    background: linear-gradient(160deg, rgba(38, 12, 22, 0.9) 0%, rgba(12, 8, 18, 0.96) 100%);
+    border: 1px solid rgba(255, 82, 82, 0.42);
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.65), inset 0 0 18px rgba(255, 42, 84, 0.09);
+    border-radius: 14px;
+}
+
+.ch-slot-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px 4px 5px;
+    border-radius: 9999px;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.1;
+    max-width: 100%;
+    transition: border-color 0.2s ease, background-color 0.2s ease, transform 0.15s ease;
+}
+
+.ch-slot-filled {
+    background: rgba(6, 28, 52, 0.92);
+    border: 1px solid rgba(0, 229, 255, 0.55);
+    color: #eaf6ff;
+    box-shadow: 0 0 10px rgba(0, 229, 255, 0.14);
+}
+
+.ch-slot-empty {
+    background: rgba(4, 15, 30, 0.65);
+    border: 1px dashed rgba(0, 229, 255, 0.32);
+    color: #7da6c7;
+    padding: 5px 11px;
+    font-weight: 600;
+}
+
+.ch-cta-cyan {
+    background: linear-gradient(90deg, #00e5ff 0%, #22d3ee 55%, #06b6d4 100%);
+    color: #02101d;
+    border: 1px solid rgba(165, 243, 252, 0.9);
+    box-shadow: 0 0 22px rgba(0, 229, 255, 0.42);
+    transition: transform 0.15s ease, box-shadow 0.2s ease, filter 0.2s ease;
+}
+
+.ch-cta-cyan:hover:not(:disabled) {
+    filter: brightness(1.08);
+    box-shadow: 0 0 28px rgba(0, 229, 255, 0.62);
+}
+
+.ch-cta-cyan:active:not(:disabled) {
+    transform: scale(0.97);
+}
+
+.ch-cta-gold {
+    background: linear-gradient(90deg, #fbbf24 0%, #f59e0b 100%);
+    color: #160c00;
+    border: 1px solid rgba(254, 240, 138, 0.85);
+    box-shadow: 0 0 18px rgba(251, 191, 36, 0.35);
+    transition: transform 0.15s ease, filter 0.2s ease;
+}
+
+.ch-cta-gold:hover:not(:disabled) {
+    filter: brightness(1.08);
+}
+
+.ch-cta-gold:active:not(:disabled) {
+    transform: scale(0.97);
+}
+
+.ch-rank-row-1 {
+    background: linear-gradient(90deg, rgba(251, 191, 36, 0.22) 0%, rgba(16, 26, 42, 0.86) 100%);
+    border: 1px solid rgba(251, 191, 36, 0.58);
+}
+
+.ch-rank-row-2 {
+    background: linear-gradient(90deg, rgba(148, 163, 184, 0.18) 0%, rgba(12, 24, 42, 0.86) 100%);
+    border: 1px solid rgba(203, 213, 225, 0.42);
+}
+
+.ch-rank-row-3 {
+    background: linear-gradient(90deg, rgba(217, 119, 6, 0.2) 0%, rgba(14, 22, 38, 0.86) 100%);
+    border: 1px solid rgba(217, 119, 6, 0.45);
+}
+
+.ch-recap-scoreboard {
+    background: linear-gradient(90deg, rgba(0, 119, 255, 0.24) 0%, rgba(5, 22, 43, 0.92) 48%, rgba(255, 42, 84, 0.24) 100%);
+    border: 1px solid rgba(0, 229, 255, 0.38);
+    border-radius: 12px;
+}
+
+.ch-sparkline-box {
+    background:
+        linear-gradient(180deg, rgba(0, 229, 255, 0.08) 0%, rgba(3, 11, 22, 0.6) 100%),
+        repeating-linear-gradient(0deg, rgba(0, 229, 255, 0.04) 0px, rgba(0, 229, 255, 0.04) 1px, transparent 1px, transparent 18px);
+    border: 1px solid rgba(0, 229, 255, 0.22);
+    border-radius: 10px;
+}
+
+.ch-spartan-pass-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 9999px;
+    background: rgba(5, 22, 43, 0.92);
+    border: 1px solid rgba(0, 229, 255, 0.48);
+    box-shadow: 0 0 14px rgba(0, 229, 255, 0.16);
+    max-width: 100%;
+}
+
+.ch-medal-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 7px;
+    border-radius: 9999px;
+    font-size: 10px;
+    font-weight: 700;
+    background: rgba(251, 191, 36, 0.14);
+    border: 1px solid rgba(251, 191, 36, 0.45);
+    color: #fde68a;
+    white-space: nowrap;
+}
+
+/* Señal ultra-compacta de «¿Quién juega hoy?» sobre el Roster */
+.ch-lobby-signal {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    padding: 7px 12px;
+    border-radius: 9999px;
+    background: rgba(5, 22, 43, 0.72);
+    border: 1px solid rgba(0, 229, 255, 0.24);
+    color: #b8dcff;
+    transition: border-color 0.25s ease, background-color 0.25s ease, box-shadow 0.25s ease, transform 0.15s ease;
+}
+
+.ch-lobby-signal:hover {
+    border-color: rgba(0, 229, 255, 0.55);
+    background: rgba(6, 28, 52, 0.92);
+}
+
+.ch-lobby-signal.is-live,
+.ch-lobby-signal.ch-signal-active {
+    background: linear-gradient(90deg, rgba(0, 229, 255, 0.16) 0%, rgba(5, 22, 43, 0.94) 55%, rgba(0, 229, 255, 0.14) 100%);
+    border-color: rgba(0, 229, 255, 0.72);
+    box-shadow: 0 0 18px rgba(0, 229, 255, 0.24);
+    color: #eaf6ff;
+}
+
+/* Filas compactas del menú lateral (#sidebarMenu) */
+.ch-sidebar-group-title {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: #7da6c7;
+    padding: 0 4px;
+    margin-bottom: 4px;
+}
+
+.ch-sidebar-item {
+    width: 100%;
+    padding: 8px 10px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    text-align: left;
+    transition: background-color 0.18s ease, border-color 0.18s ease, transform 0.12s ease;
+}
+
+.ch-sidebar-item:active {
+    transform: scale(0.985);
+}
+
+/* Pestañas del modal Comunidad en móvil */
+.ch-tab-btn {
+    flex: 1;
+    min-height: 38px;
+    padding: 6px 10px;
+    border-radius: 10px;
+    font-family: 'Orbitron', sans-serif;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    border: 1px solid rgba(0, 229, 255, 0.25);
+    background: rgba(4, 15, 30, 0.75);
+    color: #94b8d8;
+    transition: all 0.18s ease;
+}
+
+.ch-tab-btn.is-active {
+    background: rgba(0, 229, 255, 0.2);
+    border-color: rgba(0, 229, 255, 0.75);
+    color: #ffffff;
+    box-shadow: 0 0 14px rgba(0, 229, 255, 0.22);
+}
+
+@media (max-width: 1023px) {
+    .ch-tab-mobile-hidden {
+        display: none !important;
+    }
+}
+
+/* ========================================================= */
+/* PERFIL SPARTAN — HALO WORLD CHAMPIONSHIP (HCS eSPORTS)    */
+/* ========================================================= */
+.hcs-profile-sidebar-btn {
+    position: relative;
+    width: 100%;
+    padding: 10px 11px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, rgba(14, 18, 30, 0.96) 0%, rgba(28, 22, 12, 0.92) 55%, rgba(4, 24, 42, 0.95) 100%);
+    border: 1px solid rgba(251, 191, 36, 0.65);
+    box-shadow: 0 0 18px rgba(251, 191, 36, 0.16), inset 0 0 16px rgba(0, 229, 255, 0.08);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    text-align: left;
+    overflow: hidden;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.15s ease;
+}
+
+.hcs-profile-sidebar-btn:hover {
+    border-color: #fbbf24;
+    box-shadow: 0 0 24px rgba(251, 191, 36, 0.28), inset 0 0 20px rgba(0, 229, 255, 0.14);
+}
+
+.hcs-profile-sidebar-btn:active {
+    transform: scale(0.985);
+}
+
+.hcs-profile-shell {
+    position: relative;
+    background:
+        radial-gradient(ellipse 85% 45% at 50% 0%, rgba(251, 191, 36, 0.14) 0%, rgba(0, 229, 255, 0.06) 42%, transparent 72%),
+        linear-gradient(180deg, #060b16 0%, #040812 52%, #03060e 100%);
+    border: 1px solid rgba(201, 162, 85, 0.58);
+    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.92), 0 0 36px rgba(251, 191, 36, 0.12), inset 0 1px 0 rgba(254, 240, 138, 0.28);
+    overflow-x: clip;
+}
+
+.hcs-profile-shell::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-image:
+        linear-gradient(rgba(0, 229, 255, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(201, 162, 85, 0.03) 1px, transparent 1px);
+    background-size: 28px 28px;
+    opacity: 0.7;
+}
+
+.hcs-profile-hero {
+    position: relative;
+    background: linear-gradient(135deg, rgba(10, 18, 34, 0.94) 0%, rgba(26, 20, 10, 0.88) 55%, rgba(5, 22, 42, 0.92) 100%);
+    border: 1px solid rgba(251, 191, 36, 0.42);
+    border-radius: 14px;
+    box-shadow: inset 0 0 28px rgba(251, 191, 36, 0.08);
+}
+
+.hcs-profile-avatar-ring {
+    width: 64px;
+    height: 64px;
+    border-radius: 9999px;
+    padding: 2px;
+    background: linear-gradient(135deg, #fbbf24 0%, #00e5ff 100%);
+    box-shadow: 0 0 22px rgba(251, 191, 36, 0.35);
+    flex-shrink: 0;
+}
+
+.hcs-profile-kpi {
+    background: rgba(4, 10, 20, 0.86);
+    border: 1px solid rgba(201, 162, 85, 0.32);
+    border-top: 2px solid rgba(0, 229, 255, 0.55);
+    border-radius: 10px;
+    padding: 8px 10px;
+    min-width: 0;
+}
+
+.hcs-profile-action {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 11px 12px;
+    border-radius: 12px;
+    background: linear-gradient(160deg, rgba(8, 18, 34, 0.94) 0%, rgba(4, 10, 20, 0.96) 100%);
+    border: 1px solid rgba(0, 229, 255, 0.32);
+    text-align: left;
+    min-width: 0;
+    transition: border-color 0.2s ease, transform 0.15s ease, box-shadow 0.2s ease;
+}
+
+.hcs-profile-action:hover {
+    border-color: rgba(0, 229, 255, 0.78);
+    box-shadow: 0 0 18px rgba(0, 229, 255, 0.18);
+    transform: translateY(-1px);
+}
+
+.hcs-profile-action:active {
+    transform: scale(0.98);
+}
+
+.hcs-profile-action-featured {
+    background: linear-gradient(135deg, rgba(46, 32, 8, 0.92) 0%, rgba(6, 26, 46, 0.95) 100%);
+    border: 1px solid rgba(251, 191, 36, 0.72);
+    box-shadow: 0 0 20px rgba(251, 191, 36, 0.18);
+}
+
+.hcs-profile-action-featured:hover {
+    border-color: #fde047;
+    box-shadow: 0 0 26px rgba(251, 191, 36, 0.32);
+}
+
+.hcs-profile-panel {
+    position: relative;
+    background: rgba(5, 12, 24, 0.9);
+    border: 1px solid rgba(201, 162, 85, 0.28);
+    border-radius: 14px;
+    padding: 12px;
+    min-width: 0;
+}
+
+.font-barlow {
+    font-family: 'Barlow Condensed', sans-serif;
+}
+
+@media (max-width: 640px) {
+    .ch-lobby-bar,
+    .ch-card,
+    .ch-card-nemesis {
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+    }
+}
+
+/* ========================================================= */
 /* SOPORTE PWA STANDALONE (NOTCH / ISLA DINÁMICA)            */
 /* ========================================================= */
 @media all and (display-mode: standalone) {

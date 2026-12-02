@@ -10,11 +10,12 @@
 // ============================================================================
 
 import crypto from 'node:crypto';
-import { applyStrictCors } from '../lib/security-utils.js';
+import { applyStrictCors, readGoogleSessionFromReq } from '../lib/security-utils.js';
 
 const FIRESTORE_BASE = 'https://firestore.googleapis.com/v1/projects/halomatch-d9240/databases/(default)/documents/artifacts/halomatch-d9240/public/data';
 const TRIBUNAL_DOC_URL = `${FIRESTORE_BASE}/tribunalData/activeTribunal`;
 const ROSTER_DOC_URL = `${FIRESTORE_BASE}/rosterData/mainRoster`;
+const USER_PROFILES_DOC_URL = `${FIRESTORE_BASE}/communityHubData/userProfiles`;
 
 export const TRIBUNAL_DURATION_MS = 4 * 60 * 1000;
 export const TRIBUNAL_MIN_VOTES = 8;
@@ -131,6 +132,18 @@ function createFirestoreStore() {
                 body: JSON.stringify({ fields: toFirestoreValue(rosterDoc).mapValue.fields })
             });
             return res.ok;
+        },
+        async getUserProfile(uid) {
+            if (!uid) return null;
+            try {
+                const res = await fetch(`${USER_PROFILES_DOC_URL}?t=${Date.now()}`, { cache: 'no-store' });
+                if (!res.ok) return null;
+                const json = await res.json();
+                const parsed = json && json.fields ? fromFirestoreValue({ mapValue: { fields: json.fields } }) : null;
+                return parsed?.profiles?.[uid] || null;
+            } catch {
+                return null;
+            }
         }
     };
 }
@@ -165,6 +178,9 @@ export function createTribunalHandler(customStore) {
 
     return async function handler(req, res) {
         applyStrictCors(req, res, 'GET, POST, OPTIONS', 'x-mock-ip');
+        if (res.getHeader('Access-Control-Allow-Origin')) {
+            res.setHeader('Access-Control-Allow-Credentials', 'true');
+        }
         res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
 
         if (req.method === 'OPTIONS') return res.status(200).end();
@@ -189,8 +205,29 @@ export function createTribunalHandler(customStore) {
         const body = (typeof req.body === 'string') ? JSON.parse(req.body || '{}') : (req.body || {});
         const action = String(body.action || '').trim().toLowerCase();
 
-        // 1) INICIAR TRIBUNAL (Cualquier jugador o Admin, máximo 1 vez por día, 4 min exactos)
+        // 1) INICIAR TRIBUNAL (Exclusivo para jugadores registrados con Google + Gamertag, máx 1 vez/día, 4 min exactos)
         if (action === 'start') {
+            const googleUser = readGoogleSessionFromReq(req);
+            if (!googleUser || !googleUser.uid) {
+                return res.status(401).json({
+                    ok: false,
+                    error: 'GOOGLE_AUTH_REQUIRED',
+                    message: 'Solo jugadores registrados con Google pueden iniciar el Tribunal Spartan.'
+                });
+            }
+
+            const profile = typeof store.getUserProfile === 'function'
+                ? await store.getUserProfile(googleUser.uid)
+                : null;
+            const verifiedGamertag = String(profile?.gamertag || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+            if (verifiedGamertag.length < 2) {
+                return res.status(403).json({
+                    ok: false,
+                    error: 'GAMERTAG_REQUIRED',
+                    message: 'Vincula tu Gamertag en tu Pase Spartan antes de iniciar el Tribunal.'
+                });
+            }
+
             const existing = await store.getSession();
             if (existing && existing.status === 'open' && now < Number(existing.expiresAt || 0)) {
                 return res.status(409).json({
@@ -217,7 +254,7 @@ export function createTribunalHandler(customStore) {
                 expiresAt: now + TRIBUNAL_DURATION_MS,
                 closedAt: null,
                 lastRunDateCO: todayCO,
-                initiatedBy: String(body.initiatorName || 'Comunidad').trim().slice(0, 40) || 'Comunidad',
+                initiatedBy: verifiedGamertag,
                 votes: {},
                 networkHashes: {},
                 verdict: null

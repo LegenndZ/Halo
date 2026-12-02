@@ -4,9 +4,41 @@
 // y fija (Pin) el mensaje por 12 horas usando DISCORD_BOT_TOKEN.
 // ============================================================================
 
-import { applyStrictCors } from '../lib/security-utils.js';
+import { applyStrictCors, readGoogleSessionFromReq } from '../lib/security-utils.js';
 
 const FIRESTORE_BASE = 'https://firestore.googleapis.com/v1/projects/halomatch-d9240/databases/(default)/documents/artifacts/halomatch-d9240/public/data';
+const USER_PROFILES_DOC_URL = `${FIRESTORE_BASE}/communityHubData/userProfiles`;
+
+function fromFirestoreValue(v) {
+    if (!v || typeof v !== 'object') return null;
+    if ('nullValue' in v) return null;
+    if ('booleanValue' in v) return v.booleanValue;
+    if ('integerValue' in v) return Number(v.integerValue);
+    if ('doubleValue' in v) return Number(v.doubleValue);
+    if ('stringValue' in v) return v.stringValue;
+    if ('arrayValue' in v) return (v.arrayValue.values || []).map(fromFirestoreValue);
+    if ('mapValue' in v) {
+        const out = {};
+        for (const [k, val] of Object.entries(v.mapValue.fields || {})) {
+            out[k] = fromFirestoreValue(val);
+        }
+        return out;
+    }
+    return null;
+}
+
+async function readUserProfileByUid(uid) {
+    if (!uid) return null;
+    try {
+        const res = await fetch(`${USER_PROFILES_DOC_URL}?t=${Date.now()}`, { cache: 'no-store' });
+        if (!res.ok) return null;
+        const json = await res.json();
+        const parsed = json && json.fields ? fromFirestoreValue({ mapValue: { fields: json.fields } }) : null;
+        return parsed?.profiles?.[uid] || null;
+    } catch {
+        return null;
+    }
+}
 
 function toFirestoreValue(val) {
     if (val === null || val === undefined) return { nullValue: null };
@@ -63,6 +95,9 @@ function normalizeBannerFileName(phaseKey, mimeType) {
 
 export default async function handler(req, res) {
     applyStrictCors(req, res, 'POST, OPTIONS');
+    if (res.getHeader('Access-Control-Allow-Origin')) {
+        res.setHeader('Access-Control-Allow-Credentials', 'true');
+    }
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
 
     if (req.method === 'OPTIONS') {
@@ -70,6 +105,25 @@ export default async function handler(req, res) {
     }
     if (req.method !== 'POST') {
         return res.status(405).json({ ok: false, error: 'METHOD_NOT_ALLOWED' });
+    }
+
+    const googleUser = readGoogleSessionFromReq(req);
+    if (!googleUser || !googleUser.uid) {
+        return res.status(401).json({
+            ok: false,
+            error: 'GOOGLE_AUTH_REQUIRED',
+            message: 'Solo jugadores registrados con Google pueden crear un Torneo HCS.'
+        });
+    }
+
+    const userProfile = await readUserProfileByUid(googleUser.uid);
+    const verifiedGamertag = String(userProfile?.gamertag || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+    if (verifiedGamertag.length < 2) {
+        return res.status(403).json({
+            ok: false,
+            error: 'GAMERTAG_REQUIRED',
+            message: 'Vincula tu Gamertag antes de crear un Torneo HCS.'
+        });
     }
 
     const webhookUrlRaw = process.env.DISCORD_WEBHOOK_URL || '';
@@ -220,6 +274,7 @@ export default async function handler(req, res) {
         const firestoreSaved = await saveTournamentToFirestoreRest({
             ...tournament,
             id: trnId,
+            createdBy: verifiedGamertag,
             discordPin: discordPin || tournament.discordPin || null
         }).catch(() => false);
 

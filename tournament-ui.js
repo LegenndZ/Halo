@@ -1388,10 +1388,27 @@
             try {
                 const res = await fetch(endpoint, {
                     method: 'POST',
+                    credentials: 'same-origin',
                     headers: { 'Content-Type': 'application/json' },
                     body: bodyJson
                 });
                 const data = await res.json().catch(() => ({}));
+                if (res.status === 401 || data.error === 'GOOGLE_AUTH_REQUIRED') {
+                    const msg = data.message || 'Solo jugadores registrados con Google pueden crear un Torneo HCS.';
+                    notify(msg, 'error');
+                    if (typeof window.openGoogleWelcomeModal === 'function') {
+                        window.openGoogleWelcomeModal(msg);
+                    }
+                    return;
+                }
+                if (res.status === 403 || data.error === 'GAMERTAG_REQUIRED') {
+                    const msg = data.message || 'Vincula tu Gamertag antes de crear un Torneo HCS.';
+                    notify(msg, 'error');
+                    if (typeof window.openSpartanClaimModal === 'function') {
+                        window.openSpartanClaimModal();
+                    }
+                    return;
+                }
                 if (res.ok && data.ok !== false) {
                     if (data.discordPin) {
                         t.discordPin = data.discordPin;
@@ -1400,7 +1417,7 @@
                     sent = true;
                     break;
                 }
-                lastErr = data.error || `HTTP ${res.status}`;
+                lastErr = data.message || data.error || `HTTP ${res.status}`;
             } catch (e) {
                 lastErr = e.message || 'Error de red';
             }
@@ -1869,6 +1886,16 @@
     }
 
     async function openTournamentModule(initialView) {
+        const preParams = new URLSearchParams(window.location.search);
+        const hasUrlTorneo = Boolean(preParams.get('torneo'));
+        const wantsCreate = !hasUrlTorneo && (!initialView || initialView === 'create');
+        if (wantsCreate && window.HaloCommunityHub && typeof window.HaloCommunityHub.requireGoogleForAction === 'function') {
+            const allowed = window.HaloCommunityHub.requireGoogleForAction('crear un Torneo HCS', () => {
+                openTournamentModule('create');
+            });
+            if (!allowed) return;
+        }
+
         try { window.sessionStorage?.removeItem('unsc_trn_user_exited'); } catch (e) {}
         ensureMounted();
         syncTournamentNavVisibility();
