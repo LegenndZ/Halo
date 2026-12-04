@@ -9,6 +9,7 @@
 
     const GUEST_TAG_KEY = 'halo_guest_gamertag';
     const GOOGLE_WELCOME_SEEN_KEY = 'halo_google_welcome_seen';
+    const RECRUIT_PENDING_AUTH_KEY = 'halo_pending_recruit_after_auth';
     const GSI_SCRIPT_URL = 'https://accounts.google.com/gsi/client';
 
     const state = {
@@ -37,6 +38,7 @@
         busyLobby: false,
         busyVoteId: null,
         pendingActionCallback: null,
+        pendingRecruitCallback: null,
         activeHubTab: 'season',
         welcomeScheduled: false,
         registeredMatchCodes: new Set(),
@@ -195,8 +197,18 @@
 
             if (authStatus === 'discord_ok') {
                 try { sessionStorage.setItem(GOOGLE_WELCOME_SEEN_KEY, '1'); } catch (e) {}
+                let hasPendingRecruit = false;
+                try {
+                    hasPendingRecruit = sessionStorage.getItem(RECRUIT_PENDING_AUTH_KEY) === '1';
+                    sessionStorage.removeItem(RECRUIT_PENDING_AUTH_KEY);
+                } catch (e) {}
                 if (state.user) {
-                    if (!state.profile?.gamertag) {
+                    if (hasPendingRecruit && typeof window.openPlayerModal === 'function') {
+                        notify('¡Sesión iniciada con Discord! Analiza tu Gamertag para ingresar al Roster.');
+                        setTimeout(() => {
+                            try { window.openPlayerModal(); } catch (e) {}
+                        }, 120);
+                    } else if (!state.profile?.gamertag) {
                         notify('¡Sesión iniciada con Discord! Ahora vincula tu Gamertag del roster.');
                         openSpartanClaimModal();
                     } else {
@@ -206,6 +218,7 @@
                     notify('¡Sesión iniciada con Discord!');
                 }
             } else if (authStatus === 'discord_cancelled') {
+                try { sessionStorage.removeItem(RECRUIT_PENDING_AUTH_KEY); } catch (e) {}
                 notify('Inicio de sesión con Discord cancelado.');
             }
         } catch (e) {}
@@ -580,6 +593,24 @@
         applyAuthPayload(data);
         closeGoogleWelcomeModal();
         renderAll();
+
+        let hasPendingRecruitFlag = false;
+        try {
+            hasPendingRecruitFlag = sessionStorage.getItem(RECRUIT_PENDING_AUTH_KEY) === '1';
+            sessionStorage.removeItem(RECRUIT_PENDING_AUTH_KEY);
+        } catch (e) {}
+
+        if (typeof state.pendingRecruitCallback === 'function' || hasPendingRecruitFlag) {
+            const recruitCb = state.pendingRecruitCallback;
+            state.pendingRecruitCallback = null;
+            notify('¡Sesión iniciada! Ahora analiza tu Gamertag para completar el reclutamiento.');
+            if (typeof recruitCb === 'function') {
+                try { recruitCb(); } catch (e) {}
+            } else if (typeof window.openPlayerModal === 'function') {
+                try { window.openPlayerModal(); } catch (e) {}
+            }
+            return;
+        }
 
         if (!state.profile?.gamertag) {
             notify('¡Sesión iniciada! Ahora vincula tu Gamertag del roster.');
@@ -2377,6 +2408,62 @@ ${Array.isArray(latest.teamEagle) && latest.teamEagle.length ? `> 🔵 **Equipo 
         return false;
     }
 
+    function requireSignedInForRecruit(callback) {
+        if (state.user) {
+            try { sessionStorage.removeItem(RECRUIT_PENDING_AUTH_KEY); } catch (e) {}
+            state.pendingRecruitCallback = null;
+            if (typeof callback === 'function') callback();
+            return true;
+        }
+        state.pendingRecruitCallback = typeof callback === 'function' ? callback : null;
+        try { sessionStorage.setItem(RECRUIT_PENDING_AUTH_KEY, '1'); } catch (e) {}
+        openGoogleWelcomeModal('Para reclutar un Spartan en el Roster, inicia sesión primero con tu cuenta de Google o Discord.');
+        return false;
+    }
+
+    async function autoClaimRecruitedGamertag(gamertag, consentAccepted) {
+        if (!state.user) {
+            return { ok: false, linked: false, error: 'Debes iniciar sesión con Google o Discord.' };
+        }
+        if (state.profile?.gamertag) {
+            return { ok: true, linked: false, alreadyLinked: true, gamertag: state.profile.gamertag };
+        }
+        const cleanTag = String(gamertag || '').trim();
+        if (cleanTag.length < 2) {
+            return { ok: false, linked: false, error: 'Gamertag inválido para vincular.' };
+        }
+        if (consentAccepted !== true) {
+            return { ok: false, linked: false, error: 'Debes aceptar la autorización de datos (Ley 1581) para vincular tu Gamertag.' };
+        }
+
+        const { status, ok, data } = await apiJson('/api/auth-google', {
+            method: 'POST',
+            body: JSON.stringify({
+                action: 'claim_gamertag',
+                gamertag: cleanTag,
+                consentAccepted: true
+            })
+        });
+
+        if (!ok || !data?.ok) {
+            return {
+                ok: false,
+                linked: false,
+                status,
+                error: data?.error || 'El Spartan ingresó al Roster, pero no se pudo vincular automáticamente a tu cuenta.'
+            };
+        }
+
+        if (data.profile) state.profile = data.profile;
+        if (data.user) state.user = data.user;
+        renderAll();
+        return {
+            ok: true,
+            linked: true,
+            gamertag: state.profile?.gamertag || cleanTag
+        };
+    }
+
     function openTonightLobbyModal() {
         renderTonightLobby();
         const modal = document.getElementById('tonightLobbyModal');
@@ -2973,6 +3060,11 @@ ${Array.isArray(latest.teamEagle) && latest.teamEagle.length ? `> 🔵 **Equipo 
         refresh: loadInitialData,
         saveCoachSnapshot,
         requireGoogleForAction,
+        requireSignedInForRecruit,
+        autoClaimRecruitedGamertag,
+        isSignedIn: () => Boolean(state.user),
+        hasLinkedGamertag: () => Boolean(state.profile?.gamertag),
+        getLinkedGamertag: () => String(state.profile?.gamertag || ''),
         openGoogleWelcomeModal,
         closeGoogleWelcomeModal,
         openTonightLobbyModal,

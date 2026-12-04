@@ -542,16 +542,20 @@ function getRequesterVoterKey(req, sessionUser) {
     return `ip:${hashVoterIp(clientIp)}`;
 }
 
-async function fetchTelemetryUrl(url, timeoutMs = 8500) {
+async function fetchTelemetryUrl(url, timeoutMs = 11000, isJina = false) {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), timeoutMs);
     try {
+        const headers = {
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+            'Accept': 'text/plain, text/html, application/json;q=0.9, */*;q=0.8'
+        };
+        if (isJina) {
+            headers['X-Timeout'] = '15';
+        }
         const res = await fetch(url, {
             signal: ctrl.signal,
-            headers: {
-                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
-                'Accept': 'text/plain, text/html, application/json;q=0.9, */*;q=0.8'
-            }
+            headers
         });
         clearTimeout(timer);
         if (!res.ok) return '';
@@ -564,37 +568,53 @@ async function fetchTelemetryUrl(url, timeoutMs = 8500) {
 
 function isUsableTelemetryText(txt) {
     if (!txt || txt.length < 300) return false;
-    if (/Just a moment\.\.\.|Attention Required! \| Cloudflare|Verify you are human|Performing security verification/i.test(txt)) {
+    if (/Just a moment\.\.\.|Attention Required! \| Cloudflare|Verify you are human|Performing security verification|Making sure you're not a bot|Proof of Work|Anubis/i.test(txt)) {
         return false;
     }
     return /(KDR|K\/D|Accuracy|Kills|CSR|Matches|Ranked|Onyx|Diamond|Platinum|Damage)/i.test(txt);
 }
 
-async function fetchTelemetrySourceServer(targetUrl) {
+async function fetchTelemetrySourceServer(targetUrl, deepMode = false) {
     const jinaUrl = `https://r.jina.ai/${targetUrl}`;
-    const txt1 = await fetchTelemetryUrl(jinaUrl, 9000);
-    if (isUsableTelemetryText(txt1)) return txt1.slice(0, 45000);
+    const txt1 = await fetchTelemetryUrl(jinaUrl, deepMode ? 13000 : 11000, true);
+    if (isUsableTelemetryText(txt1)) return txt1.slice(0, 48000);
 
-    await new Promise((r) => setTimeout(r, 600));
-    const txt2 = await fetchTelemetryUrl(jinaUrl, 8500);
-    if (isUsableTelemetryText(txt2)) return txt2.slice(0, 45000);
+    await new Promise((r) => setTimeout(r, deepMode ? 1000 : 700));
+    const txt2 = await fetchTelemetryUrl(jinaUrl, deepMode ? 12000 : 9500, true);
+    if (isUsableTelemetryText(txt2)) return txt2.slice(0, 48000);
 
     const aoUrl = `https://api.allorigins.win/raw?url=${encodeURIComponent(targetUrl)}`;
-    const txt3 = await fetchTelemetryUrl(aoUrl, 6000);
-    if (isUsableTelemetryText(txt3)) return txt3.slice(0, 45000);
+    const txt3 = await fetchTelemetryUrl(aoUrl, deepMode ? 8500 : 7000, false);
+    if (isUsableTelemetryText(txt3)) return txt3.slice(0, 48000);
 
-    return (txt2 || txt1 || txt3 || '').slice(0, 45000);
+    return '';
 }
 
-async function runServerTelemetryLookup(rawTag) {
+async function runServerTelemetryLookup(rawTag, missingCsv = '') {
     const cleanTag = String(rawTag || '').replace(/\s+/g, ' ').trim().slice(0, 32);
     if (cleanTag.length < 2) return null;
     const enc = encodeURIComponent(cleanTag);
+    const requested = String(missingCsv || '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+    const allMode = requested.length === 0;
+    const shouldFetch = (key) => allMode || requested.includes(key);
+    const deepMode = !allMode;
+
     const [spartanRecord, haloTracker, dataHive, leafApp] = await Promise.all([
-        fetchTelemetrySourceServer(`https://spartanrecord.com/service_record/${enc}`),
-        fetchTelemetrySourceServer(`https://halotracker.com/halo-infinite/profile/xbl/${enc}/overview`),
-        fetchTelemetrySourceServer(`https://halodatahive.com/Player/Infinite/${enc}`),
-        fetchTelemetrySourceServer(`https://leafapp.co/player/${enc}`)
+        shouldFetch('spartanRecord')
+            ? fetchTelemetrySourceServer(`https://spartanrecord.com/service_record/${enc}`, deepMode)
+            : Promise.resolve(''),
+        shouldFetch('haloTracker')
+            ? fetchTelemetrySourceServer(`https://halotracker.com/halo-infinite/profile/xbl/${enc}/overview`, deepMode)
+            : Promise.resolve(''),
+        shouldFetch('dataHive')
+            ? fetchTelemetrySourceServer(`https://halodatahive.com/Player/Infinite/${enc}`, deepMode)
+            : Promise.resolve(''),
+        shouldFetch('leafApp')
+            ? fetchTelemetrySourceServer(`https://leafapp.co/player/${enc}`, deepMode)
+            : Promise.resolve('')
     ]);
     return {
         gamertag: cleanTag,
@@ -630,7 +650,8 @@ export default async function handler(req, res) {
                         error: `Demasiadas consultas de telemetría. Espera ${rl.retryAfterSec}s.`
                     });
                 }
-                const result = await runServerTelemetryLookup(telemetryRaw);
+                const missingCsv = extractQueryParam(req, 'missing');
+                const result = await runServerTelemetryLookup(telemetryRaw, missingCsv);
                 if (!result) {
                     return res.status(400).json({ ok: false, error: 'Gamertag inválido (2 a 32 caracteres).' });
                 }

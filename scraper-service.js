@@ -39,7 +39,7 @@ function parseTelemetryFromSourceText(rawText, options = { allowShortSnippet: fa
     if (rawText.trim().length < minLen) return null;
 
     // Descartar respuestas de error, perfil inexistente o bloqueo anti-bot sin datos del jugador
-    if (!isShort && /Player not found|Profile not found|404 Not Found|No results found|We could not find|Error 404|Just a moment\.\.\.|Attention Required! \| Cloudflare|Verify you are human/i.test(rawText)) {
+    if (!isShort && /Player not found|Profile not found|404 Not Found|No results found|We could not find|Error 404|Just a moment\.\.\.|Attention Required! \| Cloudflare|Verify you are human|Performing security verification|Making sure you're not a bot|Proof of Work|Anubis/i.test(rawText)) {
         return null;
     }
 
@@ -84,6 +84,7 @@ function parseTelemetryFromSourceText(rawText, options = { allowShortSnippet: fa
     let winRate = null;
     let hasExplicitRankedCsr = false;
     let hasRankedKd = false;
+    let csrPlaylistLabel = '';
 
     // 1. Extraer K/D Ratio real según nomenclatura oficial de cada fuente:
     //    - SpartanRecord: KDR (evitando KDA)
@@ -182,22 +183,79 @@ function parseTelemetryFromSourceText(rawText, options = { allowShortSnippet: fa
         return null;
     };
 
-    // 2a. Prioridad 1: Bloque SpartanRecord "CSRS" -> "Arena"
-    const csrsSection = cleanedText.match(/\bCSRS\b[\s\S]{0,450}?\bArena\b[\s:#*\-=">|\r\n]{0,36}([^\r\n]{2,32})/i);
-    if (csrsSection) {
-        const arenaLine = csrsSection[1].trim();
-        const numMatch = arenaLine.match(/\b([4-9]\d{2}|1,?\d{3}|2,?[0-3]\d{2})\b/);
+    const parseCsrImageSlugToCsr = (txt) => {
+        if (!txt) return null;
+        const m = txt.match(/\/csrs\/(onyx|diamond|platinum|gold|silver|bronze)-(\d+)\.png/i);
+        if (!m) return null;
+        const tier = m[1].toLowerCase();
+        const div = parseInt(m[2], 10);
+        if (tier === 'onyx') return 1520;
+        if (tier === 'diamond') return [null, 1175, 1225, 1285, 1335, 1400, 1440][div] || 1300;
+        if (tier === 'platinum') return [null, 920, 960, 1000, 1050, 1090, 1120][div] || 1000;
+        if (tier === 'gold') return [null, 680, 720, 760, 800, 840, 875][div] || 780;
+        if (tier === 'silver' || tier === 'bronze') return 600;
+        return null;
+    };
+
+    const parseRawCsrValue = (rawSlice) => {
+        if (!rawSlice || /\bUnranked\b/i.test(rawSlice)) return null;
+        const leagueCsr = parseLeagueTextToCsr(rawSlice);
+        if (leagueCsr) return leagueCsr;
+        const numMatch = rawSlice.match(/\b([4-9]\d{2}|1,?\d{3}|2,?[0-3]\d{2})\b/);
         if (numMatch) {
             const v = parseInt(numMatch[1].replace(/,/g, ''), 10);
-            if (v >= 400 && v <= 2350 && !excludedNumbers.has(v)) {
-                csr = v;
+            if (v >= 400 && v <= 2350 && !excludedNumbers.has(v)) return v;
+        }
+        return parseCsrImageSlugToCsr(rawSlice);
+    };
+
+    // 2a. Prioridad 1: Bloque SpartanRecord "CSRS" -> "Arena" (y si Arena está Unranked, otras listas Ranked para evitar smurfing)
+    const csrsBlockMatch = cleanedText.match(/#{2,6}\s*CSRS\b([\s\S]{0,2200}?)(?=\n#{1,5}\s+[A-Z]|$)/i);
+    if (csrsBlockMatch) {
+        const csrsBlock = csrsBlockMatch[1];
+        const arenaMatch = csrsBlock.match(/(?:\/csrs\/[a-z0-9-]+\.png[^\r\n]*[\r\n\s]{0,120})?#{2,6}\s*Arena\b[\s:#*\-=">|\r\n]{0,36}([^\r\n]{2,40})/i);
+        if (arenaMatch) {
+            const parsedArena = parseRawCsrValue(arenaMatch[0] + ' ' + arenaMatch[1]);
+            if (parsedArena) {
+                csr = parsedArena;
                 hasExplicitRankedCsr = true;
+                csrPlaylistLabel = 'Ranked Arena';
             }
-        } else {
-            const leagueCsr = parseLeagueTextToCsr(arenaLine);
-            if (leagueCsr) {
-                csr = leagueCsr;
+        }
+        if (!csr) {
+            const altPlaylists = [
+                { label: 'Ranked Slayer', re: /(?:\/csrs\/[a-z0-9-]+\.png[^\r\n]*[\r\n\s]{0,120})?#{2,6}\s*Slayer\b[\s:#*\-=">|\r\n]{0,36}([^\r\n]{2,40})/i },
+                { label: 'Ranked Doubles', re: /(?:\/csrs\/[a-z0-9-]+\.png[^\r\n]*[\r\n\s]{0,120})?#{2,6}\s*Doubles\b[\s:#*\-=">|\r\n]{0,36}([^\r\n]{2,40})/i },
+                { label: 'Ranked Legacy', re: /(?:\/csrs\/[a-z0-9-]+\.png[^\r\n]*[\r\n\s]{0,120})?#{2,6}\s*RANKED\s*LEGACY\b[\s:#*\-=">|\r\n]{0,36}([^\r\n]{2,40})/i },
+                { label: 'Ranked Snipers', re: /(?:\/csrs\/[a-z0-9-]+\.png[^\r\n]*[\r\n\s]{0,120})?#{2,6}\s*Snipers\b[\s:#*\-=">|\r\n]{0,36}([^\r\n]{2,40})/i },
+                { label: 'Ranked Tactical', re: /(?:\/csrs\/[a-z0-9-]+\.png[^\r\n]*[\r\n\s]{0,120})?#{2,6}\s*Tactical\b[\s:#*\-=">|\r\n]{0,36}([^\r\n]{2,40})/i }
+            ];
+            let bestAlt = null;
+            for (const pl of altPlaylists) {
+                const pm = csrsBlock.match(pl.re);
+                if (pm) {
+                    const val = parseRawCsrValue(pm[0] + ' ' + pm[1]);
+                    if (val && (!bestAlt || val > bestAlt.val)) {
+                        bestAlt = { val, label: pl.label };
+                    }
+                }
+            }
+            if (bestAlt) {
+                csr = bestAlt.val;
                 hasExplicitRankedCsr = true;
+                csrPlaylistLabel = bestAlt.label;
+            }
+        }
+    }
+
+    if (!csr) {
+        const csrsSection = cleanedText.match(/\bCSRS\b[\s\S]{0,450}?\bArena\b[\s:#*\-=">|\r\n]{0,36}([^\r\n]{2,32})/i);
+        if (csrsSection) {
+            const arenaVal = parseRawCsrValue(csrsSection[1]);
+            if (arenaVal) {
+                csr = arenaVal;
+                hasExplicitRankedCsr = true;
+                csrPlaylistLabel = 'Ranked Arena';
             }
         }
     }
@@ -399,6 +457,7 @@ function parseTelemetryFromSourceText(rawText, options = { allowShortSnippet: fa
         rawModes,
         hasExplicitRankedCsr,
         hasRankedKd,
+        csrPlaylistLabel,
         isSocialOnly
     };
 }
@@ -513,7 +572,10 @@ window.parseTelemetryFromPastedText = function(rawText, gamertag = '') {
     const statsObj = {
         notFound: false,
         gamertag: cleanTag,
+        scannedGamertagKey: normKey,
+        verifiedBySmartPaste: true,
         csr: parsed.csr ?? null,
+        csrPlaylistLabel: parsed.csrPlaylistLabel || '',
         kd: parsed.kd ?? null,
         kda: null,
         acc: parsed.acc ?? null,
@@ -619,11 +681,14 @@ async function fetchSourceWithFallbackProxies(targetUrl, timeoutMs = 15000, game
 }
 window.fetchSourceWithFallbackProxies = fetchSourceWithFallbackProxies;
 
-async function fetchServerTelemetryBundle(cleanTag, timeoutMs = 22000) {
+async function fetchServerTelemetryBundle(cleanTag, timeoutMs = 24000, missingKeys = []) {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), timeoutMs);
     try {
-        const res = await fetch(`/api/community-hub?telemetryLookup=${encodeURIComponent(cleanTag)}`, {
+        const missingSuffix = Array.isArray(missingKeys) && missingKeys.length > 0
+            ? `&missing=${encodeURIComponent(missingKeys.join(','))}`
+            : '';
+        const res = await fetch(`/api/community-hub?telemetryLookup=${encodeURIComponent(cleanTag)}${missingSuffix}`, {
             signal: ctrl.signal,
             cache: 'no-store'
         });
@@ -641,8 +706,9 @@ function pickBestParsedSource(a, b) {
     if (!a) return b || null;
     if (!b) return a;
     const score = (p) => (
+        (p.hasExplicitRankedCsr ? 6 : 0) +
         (p.csr !== null ? 4 : 0) +
-        (p.kd !== null ? 2 : 0) +
+        (p.kd !== null ? 3 : 0) +
         (p.dmg !== null ? 2 : 0) +
         (p.acc !== null ? 1 : 0) +
         (p.matchesPlayed !== null ? 1 : 0)
@@ -780,9 +846,9 @@ window.saveVerifiedProfileToCloud = async function(normKey, profileData) {
 };
 
 // ============================================================================
-// 5. MOTOR DE CONSULTA TRIPLE V2 (SpartanRecord + HaloDataHive + HaloTracker)
+// 5. MOTOR DE CONSULTA TRIPLE V2 EXHAUSTIVO (3 RONDAS: SpartanRecord + HaloDataHive + HaloTracker + LeafApp)
 // - Prioriza fuentes con CSR Ranked Arena sobre K/D puramente Social
-// - Cero invención lineal de métricas faltantes durante el cálculo de puntos
+// - Reintenta en 3 rondas dirigidas para maximizar confiabilidad anti-smurfing
 // - Stale-While-Revalidate con Caché L1 + L2 en Firestore
 // ============================================================================
 window.fetchDualTelemetryForGamertag = async function(rawGamertag, options = { allowRosterFallback: false }) {
@@ -790,53 +856,112 @@ window.fetchDualTelemetryForGamertag = async function(rawGamertag, options = { a
     if (!cleanTag) return null;
     const normKey = window.normalizeSpartanKey(cleanTag);
     const existingRosterPlayer = (window.roster || []).find(p => window.normalizeSpartanKey(p.name) === normKey);
+    const onProgress = typeof options?.onProgress === 'function' ? options.onProgress : null;
+    const emitProgress = (round, totalRounds, label, statusMap) => {
+        if (!onProgress) return;
+        try {
+            onProgress({ round, totalRounds, label, sources: statusMap });
+        } catch (e) {}
+    };
 
-    // 1. Consultar simultáneamente respaldo en servidor Vercel + las 3 páginas en navegador (15s + reintento)
     const encodedTag = encodeURIComponent(cleanTag);
     const srTarget = `https://spartanrecord.com/service_record/${encodedTag}`;
     const dhTarget = `https://halodatahive.com/Player/Infinite/${encodedTag}`;
     const htTarget = `https://halotracker.com/halo-infinite/profile/xbl/${encodedTag}/overview`;
 
-    const [serverSources, browserSrParsed, browserDhParsed, browserHtParsed] = await Promise.all([
-        fetchServerTelemetryBundle(cleanTag, 22000),
+    const parseText = (txt) => txt
+        ? parseTelemetryFromSourceText(txt, { allowShortSnippet: false, gamertag: cleanTag })
+        : null;
+
+    // RONDA 1: Consulta simultánea en Servidor Vercel + Navegador (15s)
+    emitProgress(1, 3, 'Ronda 1/3: Consultando en paralelo SpartanRecord, HaloDataHive, Halo Tracker y LeafApp...', {
+        spartanRecord: 'checking',
+        dataHive: 'checking',
+        haloTracker: 'checking',
+        leafApp: 'checking'
+    });
+
+    const [serverSourcesR1, browserSrR1, browserDhR1, browserHtR1] = await Promise.all([
+        fetchServerTelemetryBundle(cleanTag, 24000),
         fetchSourceWithFallbackProxies(srTarget, 15000, cleanTag),
         fetchSourceWithFallbackProxies(dhTarget, 15000, cleanTag),
         fetchSourceWithFallbackProxies(htTarget, 15000, cleanTag)
     ]);
 
-    const srvSrParsed = serverSources?.spartanRecord
-        ? parseTelemetryFromSourceText(serverSources.spartanRecord, { allowShortSnippet: false, gamertag: cleanTag })
-        : null;
-    const srvDhParsed = serverSources?.dataHive
-        ? parseTelemetryFromSourceText(serverSources.dataHive, { allowShortSnippet: false, gamertag: cleanTag })
-        : null;
-    const srvHtParsed = serverSources?.haloTracker
-        ? parseTelemetryFromSourceText(serverSources.haloTracker, { allowShortSnippet: false, gamertag: cleanTag })
-        : null;
-    const srvLeafParsed = serverSources?.leafApp
-        ? parseTelemetryFromSourceText(serverSources.leafApp, { allowShortSnippet: false, gamertag: cleanTag })
-        : null;
+    let srParsed = pickBestParsedSource(browserSrR1, parseText(serverSourcesR1?.spartanRecord));
+    let dhParsed = pickBestParsedSource(browserDhR1, parseText(serverSourcesR1?.dataHive));
+    let htParsed = pickBestParsedSource(browserHtR1, parseText(serverSourcesR1?.haloTracker));
+    let leafParsed = parseText(serverSourcesR1?.leafApp);
 
-    let srParsed = pickBestParsedSource(browserSrParsed, srvSrParsed);
-    const dhParsed = pickBestParsedSource(browserDhParsed, srvDhParsed);
-    let htParsed = pickBestParsedSource(browserHtParsed, srvHtParsed);
+    const buildStatusMap = () => ({
+        spartanRecord: srParsed ? 'ok' : 'missing',
+        dataHive: dhParsed ? 'ok' : 'missing',
+        haloTracker: htParsed ? 'ok' : 'missing',
+        leafApp: leafParsed ? 'ok' : 'missing'
+    });
 
-    // Reintento profundo final contra SpartanRecord + HaloTracker (16s) si ambas capas dieron 0
-    if (!srParsed && !dhParsed && !htParsed && !srvLeafParsed) {
-        const [retrySr, retryHt] = await Promise.all([
-            fetchSourceWithFallbackProxies(srTarget, 16000, cleanTag),
-            fetchSourceWithFallbackProxies(htTarget, 16000, cleanTag)
+    // RONDA 2 (Refuerzo dirigido): Si faltó alguna de las 3 fuentes principales o falta CSR Ranked
+    const missingR2 = [];
+    if (!srParsed || !srParsed.hasExplicitRankedCsr) missingR2.push('spartanRecord');
+    if (!dhParsed) missingR2.push('dataHive');
+    if (!htParsed) missingR2.push('haloTracker');
+
+    if (missingR2.length > 0) {
+        await new Promise((r) => setTimeout(r, 1100));
+        emitProgress(2, 3, `Ronda 2/3: Refuerzo dirigido sobre ${missingR2.length} fuente(s) pendiente(s) para confirmar CSR y K/D...`, {
+            ...buildStatusMap(),
+            ...(missingR2.includes('spartanRecord') ? { spartanRecord: 'checking' } : {}),
+            ...(missingR2.includes('dataHive') ? { dataHive: 'checking' } : {}),
+            ...(missingR2.includes('haloTracker') ? { haloTracker: 'checking' } : {})
+        });
+
+        const [srvR2, bSrR2, bDhR2, bHtR2] = await Promise.all([
+            fetchServerTelemetryBundle(cleanTag, 24000, missingR2),
+            missingR2.includes('spartanRecord') ? fetchSourceWithFallbackProxies(srTarget, 18000, cleanTag) : Promise.resolve(null),
+            missingR2.includes('dataHive') ? fetchSourceWithFallbackProxies(dhTarget, 18000, cleanTag) : Promise.resolve(null),
+            missingR2.includes('haloTracker') ? fetchSourceWithFallbackProxies(htTarget, 18000, cleanTag) : Promise.resolve(null)
         ]);
-        srParsed = pickBestParsedSource(srParsed, retrySr);
-        htParsed = pickBestParsedSource(htParsed, retryHt);
+
+        srParsed = pickBestParsedSource(srParsed, pickBestParsedSource(bSrR2, parseText(srvR2?.spartanRecord)));
+        dhParsed = pickBestParsedSource(dhParsed, pickBestParsedSource(bDhR2, parseText(srvR2?.dataHive)));
+        htParsed = pickBestParsedSource(htParsed, pickBestParsedSource(bHtR2, parseText(srvR2?.haloTracker)));
     }
+
+    // RONDA 3 (Verificación profunda final): Si siguen menos de 2 fuentes o no hay KDR/CSR verificados
+    const currentMainCount = [srParsed, dhParsed, htParsed].filter(Boolean).length;
+    const hasVerifiedCore = Boolean(srParsed?.kd || dhParsed?.kd || htParsed?.kd) && Boolean(srParsed?.hasExplicitRankedCsr || dhParsed?.hasExplicitRankedCsr || htParsed?.hasExplicitRankedCsr);
+    if (currentMainCount < 2 || !hasVerifiedCore) {
+        const missingR3 = [];
+        if (!srParsed) missingR3.push('spartanRecord');
+        if (!dhParsed) missingR3.push('dataHive');
+        if (!htParsed) missingR3.push('haloTracker');
+        if (missingR3.length > 0) {
+            await new Promise((r) => setTimeout(r, 1400));
+            emitProgress(3, 3, 'Ronda 3/3: Análisis profundo final para máxima precisión anti-smurfing...', {
+                ...buildStatusMap(),
+                ...(missingR3.includes('spartanRecord') ? { spartanRecord: 'checking' } : {}),
+                ...(missingR3.includes('dataHive') ? { dataHive: 'checking' } : {}),
+                ...(missingR3.includes('haloTracker') ? { haloTracker: 'checking' } : {})
+            });
+            const [bSrR3, bDhR3, bHtR3] = await Promise.all([
+                missingR3.includes('spartanRecord') ? fetchSourceWithFallbackProxies(srTarget, 20000, cleanTag) : Promise.resolve(null),
+                missingR3.includes('dataHive') ? fetchSourceWithFallbackProxies(dhTarget, 20000, cleanTag) : Promise.resolve(null),
+                missingR3.includes('haloTracker') ? fetchSourceWithFallbackProxies(htTarget, 20000, cleanTag) : Promise.resolve(null)
+            ]);
+            srParsed = pickBestParsedSource(srParsed, bSrR3);
+            dhParsed = pickBestParsedSource(dhParsed, bDhR3);
+            htParsed = pickBestParsedSource(htParsed, bHtR3);
+        }
+    }
+
+    emitProgress(3, 3, 'Consolidando consenso competitivo...', buildStatusMap());
 
     const validSources = [];
     if (srParsed) validSources.push({ key: 'spartanRecord', name: 'SpartanRecord', data: srParsed });
     if (dhParsed) validSources.push({ key: 'dataHive', name: 'HaloDataHive', data: dhParsed });
     if (htParsed) validSources.push({ key: 'haloTracker', name: 'Halo Tracker', data: htParsed });
-    if (validSources.length < 3 && srvLeafParsed) {
-        validSources.push({ key: 'leafApp', name: 'LeafApp', data: srvLeafParsed });
+    if (validSources.length < 3 && leafParsed) {
+        validSources.push({ key: 'leafApp', name: 'LeafApp', data: leafParsed });
     }
 
     // 2. Si no respondió ninguna de las 3 en vivo, consultar Perfiles HCS Verificados y Caché L1/L2 (Firestore)
@@ -865,6 +990,7 @@ window.fetchDualTelemetryForGamertag = async function(rawGamertag, options = { a
                 ...verifiedProfile,
                 notFound: false,
                 gamertag: cleanTag,
+                scannedGamertagKey: normKey,
                 pts: consensus.pts,
                 rank: window.calculateRankFromPts(consensus.pts),
                 kdScore: consensus.kdScore,
@@ -908,6 +1034,7 @@ window.fetchDualTelemetryForGamertag = async function(rawGamertag, options = { a
                 ...cached,
                 notFound: false,
                 gamertag: cleanTag,
+                scannedGamertagKey: normKey,
                 acc: accVal,
                 hsPct: cached.hsPct || Number(Math.min(66, accVal + 4.5).toFixed(1)),
                 killsPerMatch,
@@ -1110,7 +1237,8 @@ window.fetchDualTelemetryForGamertag = async function(rawGamertag, options = { a
         rawModes: mergedRawModes
     });
 
-    const modeBadge = isSocialOnly ? 'Sin CSR Ranked Verificado (Tope Rango A)' : 'Ranked Arena Verificado';
+    const detectedPlaylistLabel = validSources.map(s => s.data.csrPlaylistLabel).find(Boolean) || '';
+    const modeBadge = isSocialOnly ? 'Sin CSR Ranked Verificado (Tope Rango A)' : `${detectedPlaylistLabel || 'Ranked Arena'} Verificado`;
     let sourceSummaryLabel = '';
     if (validSources.length === 3) {
         sourceSummaryLabel = `3/3 Fuentes (${modeBadge} • Confianza ${consensus.telemetryConfidence}%)`;
@@ -1123,7 +1251,9 @@ window.fetchDualTelemetryForGamertag = async function(rawGamertag, options = { a
     const resultStats = {
         notFound: false,
         gamertag: cleanTag,
+        scannedGamertagKey: normKey,
         csr: realAvgCsr,
+        csrPlaylistLabel: detectedPlaylistLabel,
         kd: realAvgKd,
         kda: null,
         acc,

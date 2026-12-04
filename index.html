@@ -1271,6 +1271,12 @@
             <!-- Cuerpo con Scroll Interno Controlado -->
             <div class="p-3.5 sm:p-5 space-y-3.5 overflow-y-auto flex-1">
 
+                <!-- Banner de Identidad Google/Discord para Reclutamiento -->
+                <div id="recruitAuthBanner" class="hidden p-2.5 rounded-lg bg-cyan-950/50 border border-cyan-400/40 text-[11px] text-cyan-100 leading-snug flex items-start gap-2">
+                    <i class="fa-solid fa-id-badge text-cyan-300 mt-0.5 shrink-0"></i>
+                    <div id="recruitAuthBannerText"></div>
+                </div>
+
                 <!-- PASO 1: Digitar Gamertag (Siempre visible, grande y con botón X para borrar rápido) -->
                 <div class="bg-[#030d1a] p-3 rounded-lg border border-cyan-400/40">
                     <label for="newPlayerName" class="block text-[11px] font-orbitron text-cyan-300 uppercase mb-1.5 font-bold">
@@ -1298,6 +1304,23 @@
                     <p id="scanProgressStatus" class="text-[11px] text-slate-300 mt-1.5 leading-snug">
                         Cruza automáticamente <strong>SpartanRecord</strong> (<code>KDR</code> / <code>CSRS</code>), <strong>HaloDataHive</strong> (<code>K/D</code> / <code>Ranked Arena</code>) y <strong>Halo Tracker</strong> (<code>K/D Ratio</code> / <code>Ranked Arena</code>).
                     </p>
+
+                    <!-- Indicador en vivo de búsqueda profunda en 3 rondas -->
+                    <div id="deepScanProgressPanel" class="hidden mt-2 p-2.5 rounded bg-[#051529] border border-cyan-500/40 space-y-2">
+                        <div class="flex items-center justify-between text-[10px]">
+                            <span id="deepScanRoundLabel" class="font-orbitron font-bold text-cyan-300">Ronda 1 de 3</span>
+                            <span class="text-slate-300">Análisis minucioso (puede tardar hasta 45s)</span>
+                        </div>
+                        <div class="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                            <div id="deepScanProgressBar" class="h-full bg-gradient-to-r from-cyan-400 to-emerald-400 transition-all duration-500" style="width: 25%"></div>
+                        </div>
+                        <div class="grid grid-cols-4 gap-1 text-[9px] text-center font-orbitron font-bold">
+                            <span id="scanPill-spartanRecord" class="px-1.5 py-1 rounded bg-slate-800/90 text-slate-300 truncate">SpartanRec</span>
+                            <span id="scanPill-dataHive" class="px-1.5 py-1 rounded bg-slate-800/90 text-slate-300 truncate">DataHive</span>
+                            <span id="scanPill-haloTracker" class="px-1.5 py-1 rounded bg-slate-800/90 text-slate-300 truncate">HaloTracker</span>
+                            <span id="scanPill-leafApp" class="px-1.5 py-1 rounded bg-slate-800/90 text-slate-300 truncate">LeafApp</span>
+                        </div>
+                    </div>
 
                     <!-- Alerta en vivo Anti-Duplicados / Nombres Similares -->
                     <div id="duplicateWarningBanner" class="hidden mt-2 p-2 rounded bg-rose-950/90 border border-rose-500 text-rose-200 text-xs flex items-start gap-2">
@@ -1334,11 +1357,15 @@
                     </div>
                 </div>
 
-                <!-- PASO 2: Selección de Rango Compacta y Responsiva (4 columnas en móvil y PC) -->
+                <!-- PASO 2: Selección de Rango Compacta y Responsiva (Solo lectura para jugadores; editable solo Admin) -->
                 <div>
                     <div class="flex items-center justify-between mb-1.5">
                         <label class="text-[11px] font-orbitron text-cyan-300 uppercase font-bold">2. Rango Asignado</label>
                         <span id="exactPtsSyncBadge" class="text-[11px] text-cyan-400 font-orbitron font-bold">Rango B+ • COMANDO ONI</span>
+                    </div>
+                    <div id="rankLockedNotice" class="hidden mb-2 px-2.5 py-1.5 rounded bg-amber-950/50 border border-amber-400/40 text-amber-200 text-[10px] leading-snug flex items-center gap-2">
+                        <i class="fa-solid fa-lock text-amber-300 shrink-0"></i>
+                        <span><strong>Rango oficial bloqueado:</strong> se calcula automáticamente tras analizar las 3 páginas para garantizar partidas justas.</span>
                     </div>
                     <div class="grid grid-cols-4 gap-1.5">
                         <button type="button" id="tier-SS" onclick="selectTier('SS', 24)" class="tier-btn p-1.5 sm:p-2 rounded border border-cyan-500/30 bg-[#051324] text-center hover:border-cyan-400 transition">
@@ -1388,6 +1415,16 @@
                 <div class="flex items-center justify-between gap-3 bg-[#030d1a] px-3 py-2 rounded border border-cyan-500/30">
                     <span class="font-orbitron text-[11px] text-cyan-300 font-bold">PUNTOS EXACTOS (1 - 25):</span>
                     <input id="exactPlayerPts" type="number" min="1" max="25" value="12" oninput="syncTierFromExactPts(this.value)" class="w-20 px-2.5 py-1 rounded bg-[#071a30] border border-cyan-400/60 text-center text-white font-orbitron font-black text-sm focus:outline-none focus:border-cyan-300">
+                </div>
+
+                <!-- Casilla Ley 1581 para vinculación automática en el primer ingreso (nunca pre-marcada) -->
+                <div id="recruitFirstTimeConsentBox" class="hidden p-2.5 rounded-lg bg-[#031020] border border-emerald-500/35 text-[11px] text-slate-200 leading-snug">
+                    <label class="flex items-start gap-2 cursor-pointer">
+                        <input id="recruitAutoClaimConsent" type="checkbox" class="mt-0.5 accent-emerald-400 shrink-0">
+                        <span>
+                            Al ser tu primer ingreso, este Gamertag quedará vinculado automáticamente a tu cuenta de Google o Discord. Autorizo el uso de mis estadísticas públicas conforme a la <button type="button" onclick="openPrivacyPolicyModal()" class="text-cyan-300 underline font-semibold">Política de Privacidad (Ley 1581)</button>.
+                        </span>
+                    </label>
                 </div>
             </div>
 
@@ -3219,7 +3256,62 @@
             if (m) { m.classList.add('hidden'); m.classList.remove('flex'); }
         };
 
+        window._isProgrammaticTierSync = false;
+
+        window.setRecruitRankLockedState = function(locked) {
+            const isLocked = Boolean(locked);
+            document.querySelectorAll('.tier-btn').forEach(btn => {
+                btn.disabled = isLocked;
+                btn.classList.toggle('opacity-70', isLocked);
+                btn.classList.toggle('cursor-not-allowed', isLocked);
+                btn.classList.toggle('pointer-events-none', isLocked);
+            });
+            const inputPts = document.getElementById('exactPlayerPts');
+            if (inputPts) {
+                inputPts.readOnly = isLocked;
+                inputPts.disabled = isLocked;
+                inputPts.classList.toggle('opacity-75', isLocked);
+                inputPts.classList.toggle('cursor-not-allowed', isLocked);
+            }
+            const lockNotice = document.getElementById('rankLockedNotice');
+            if (lockNotice) lockNotice.classList.toggle('hidden', !isLocked);
+        };
+
+        window.syncRecruitSaveButtonState = function() {
+            const saveBtn = document.getElementById('btnSavePlayerModal');
+            if (!saveBtn) return;
+            const rawName = (document.getElementById('newPlayerName')?.value || '').trim();
+            const candidateKey = typeof window.normalizeSpartanKey === 'function'
+                ? window.normalizeSpartanKey(rawName)
+                : rawName.toLowerCase();
+            const conflict = findConflictingSpartanInRoster(rawName, editingPlayerId);
+            if (conflict) {
+                saveBtn.disabled = true;
+                saveBtn.classList.add('opacity-40', 'cursor-not-allowed');
+                return;
+            }
+            if (!isAdminMode) {
+                const stats = window._lastScannedRecruitStats;
+                const statsMatchKey = Boolean(
+                    stats &&
+                    !stats.notFound &&
+                    candidateKey &&
+                    stats.scannedGamertagKey === candidateKey
+                );
+                saveBtn.disabled = !statsMatchKey;
+                saveBtn.classList.toggle('opacity-40', !statsMatchKey);
+                saveBtn.classList.toggle('cursor-not-allowed', !statsMatchKey);
+            } else {
+                saveBtn.disabled = false;
+                saveBtn.classList.remove('opacity-40', 'cursor-not-allowed');
+            }
+        };
+
         window.selectTier = function(rank, defaultPts) {
+            if (!isAdminMode && !window._isProgrammaticTierSync) {
+                showToast('🔒 El rango se fija automáticamente al analizar tu perfil y no se puede cambiar a mano.');
+                return;
+            }
             selectedNewTier = { rank, pts: defaultPts };
             document.querySelectorAll('.tier-btn').forEach(btn => {
                 btn.classList.remove('ring-2', 'ring-cyan-300', 'bg-cyan-500/25');
@@ -3235,6 +3327,13 @@
         };
 
         window.syncTierFromExactPts = function(val) {
+            if (!isAdminMode && !window._isProgrammaticTierSync) {
+                const lockedPts = window._lastScannedRecruitStats?.pts || selectedNewTier?.pts || 12;
+                const inputPts = document.getElementById('exactPlayerPts');
+                if (inputPts) inputPts.value = lockedPts;
+                showToast('🔒 Los puntos se calculan por telemetría verificada y no son editables.');
+                return;
+            }
             const pts = Math.max(1, Math.min(25, Number(val) || 12));
             const rank = calculateRankFromPts(pts);
             selectedNewTier = { rank, pts };
@@ -3261,7 +3360,17 @@
                     clearBtn.classList.remove('flex');
                 }
             }
+            if (!isAdminMode && window._lastScannedRecruitStats) {
+                const currentKey = typeof window.normalizeSpartanKey === 'function'
+                    ? window.normalizeSpartanKey(inp?.value || '')
+                    : String(inp?.value || '').trim().toLowerCase();
+                if (window._lastScannedRecruitStats.scannedGamertagKey !== currentKey) {
+                    window._lastScannedRecruitStats = null;
+                    document.getElementById('trackerResultBox')?.classList.add('hidden');
+                }
+            }
             checkDuplicateSpartanLive();
+            syncRecruitSaveButtonState();
         };
 
         window.clearRecruitGamertagInput = function() {
@@ -3275,23 +3384,32 @@
                 clearBtn.classList.add('hidden');
                 clearBtn.classList.remove('flex');
             }
+            window._lastScannedRecruitStats = null;
             const pasteInp = document.getElementById('smartPasteTelemetryInput');
             if (pasteInp) pasteInp.value = '';
             document.getElementById('trackerResultBox')?.classList.add('hidden');
+            document.getElementById('deepScanProgressPanel')?.classList.add('hidden');
             document.getElementById('duplicateWarningBanner')?.classList.add('hidden');
             const statusEl = document.getElementById('scanProgressStatus');
             if (statusEl) {
                 statusEl.innerHTML = `Cruza automáticamente <strong>SpartanRecord</strong>, <strong>HaloDataHive</strong> y <strong>Halo Tracker</strong> (K/D, Arena CSR y Daño).`;
             }
-            const saveBtn = document.getElementById('btnSavePlayerModal');
-            if (saveBtn) {
-                saveBtn.disabled = false;
-                saveBtn.classList.remove('opacity-40', 'cursor-not-allowed');
-            }
+            syncRecruitSaveButtonState();
         };
 
         window.openPlayerModal = function() {
+            const hub = window.HaloCommunityHub;
+            if (!isAdminMode && (!hub || !hub.isSignedIn || !hub.isSignedIn())) {
+                if (hub && typeof hub.requireSignedInForRecruit === 'function') {
+                    hub.requireSignedInForRecruit(() => window.openPlayerModal());
+                } else {
+                    showToast('Inicia sesión con Google o Discord para reclutar un Spartan.');
+                }
+                return;
+            }
+
             editingPlayerId = null;
+            window._lastScannedRecruitStats = null;
             document.getElementById('playerModalTitle').innerText = 'RECLUTAR NUEVO SPARTAN';
             const nameInp = document.getElementById('newPlayerName');
             if (nameInp) nameInp.value = '';
@@ -3300,19 +3418,45 @@
             const clearBtn = document.getElementById('btnClearGamertagInput');
             if (clearBtn) { clearBtn.classList.add('hidden'); clearBtn.classList.remove('flex'); }
             document.getElementById('trackerResultBox').classList.add('hidden');
+            document.getElementById('deepScanProgressPanel')?.classList.add('hidden');
             document.getElementById('externalVerifyLinksRow')?.classList.add('hidden');
             document.getElementById('duplicateWarningBanner').classList.add('hidden');
             document.getElementById('btnDeleteInModal').classList.add('hidden');
-            const saveBtn = document.getElementById('btnSavePlayerModal');
-            if (saveBtn) {
-                saveBtn.disabled = false;
-                saveBtn.classList.remove('opacity-40', 'cursor-not-allowed');
+
+            const authBanner = document.getElementById('recruitAuthBanner');
+            const authBannerText = document.getElementById('recruitAuthBannerText');
+            const consentBox = document.getElementById('recruitFirstTimeConsentBox');
+            const consentChk = document.getElementById('recruitAutoClaimConsent');
+            if (consentChk) consentChk.checked = false;
+
+            if (!isAdminMode && hub) {
+                const hasLinked = hub.hasLinkedGamertag && hub.hasLinkedGamertag();
+                const linkedTag = hub.getLinkedGamertag ? hub.getLinkedGamertag() : '';
+                if (authBanner && authBannerText) {
+                    authBanner.classList.remove('hidden');
+                    if (hasLinked && linkedTag) {
+                        authBannerText.innerHTML = `Conectado como <strong>${linkedTag}</strong>. Puedes reclutar a un amigo; tu propio Gamertag vinculado no cambiará.`;
+                    } else {
+                        authBannerText.innerHTML = `<strong>Primer ingreso:</strong> al analizar y guardar tu Gamertag, quedará vinculado automáticamente a tu cuenta de Google/Discord.`;
+                    }
+                }
+                if (consentBox) consentBox.classList.toggle('hidden', hasLinked);
+            } else {
+                if (authBanner) authBanner.classList.add('hidden');
+                if (consentBox) consentBox.classList.add('hidden');
             }
+
             const statusEl = document.getElementById('scanProgressStatus');
             if (statusEl) {
-                statusEl.innerHTML = `Cruza automáticamente <strong>SpartanRecord</strong>, <strong>HaloDataHive</strong> y <strong>Halo Tracker</strong> (K/D, Arena CSR y Daño).`;
+                statusEl.innerHTML = `Cruza en hasta 3 rondas <strong>SpartanRecord</strong>, <strong>HaloDataHive</strong>, <strong>Halo Tracker</strong> y <strong>LeafApp</strong> para fijar tu rango oficial.`;
             }
+
+            window._isProgrammaticTierSync = true;
             selectTier('B+', 12);
+            window._isProgrammaticTierSync = false;
+            setRecruitRankLockedState(!isAdminMode);
+            syncRecruitSaveButtonState();
+
             const modal = document.getElementById('playerModal');
             modal.classList.remove('hidden');
             modal.classList.add('flex');
@@ -3320,9 +3464,14 @@
         };
 
         window.openEditPlayerModal = function(id) {
+            if (!isAdminMode) {
+                showToast('Solo el Administrador puede editar perfiles ya registrados en el Roster.');
+                return;
+            }
             const p = (window.roster || []).find(x => x.id === id);
             if (!p) return;
             editingPlayerId = p.id;
+            window._lastScannedRecruitStats = null;
             document.getElementById('playerModalTitle').innerText = `EDITAR SPARTAN: ${p.name}`;
             const nameInp = document.getElementById('newPlayerName');
             if (nameInp) nameInp.value = p.name;
@@ -3331,10 +3480,17 @@
             const clearBtn = document.getElementById('btnClearGamertagInput');
             if (clearBtn) { clearBtn.classList.remove('hidden'); clearBtn.classList.add('flex'); }
             document.getElementById('trackerResultBox').classList.add('hidden');
+            document.getElementById('deepScanProgressPanel')?.classList.add('hidden');
             document.getElementById('externalVerifyLinksRow')?.classList.add('hidden');
             document.getElementById('duplicateWarningBanner').classList.add('hidden');
+            document.getElementById('recruitAuthBanner')?.classList.add('hidden');
+            document.getElementById('recruitFirstTimeConsentBox')?.classList.add('hidden');
             document.getElementById('btnDeleteInModal').classList.toggle('hidden', !isAdminMode);
+            setRecruitRankLockedState(false);
+            window._isProgrammaticTierSync = true;
             selectTier(calculateRankFromPts(p.pts), p.pts);
+            window._isProgrammaticTierSync = false;
+            syncRecruitSaveButtonState();
             const modal = document.getElementById('playerModal');
             modal.classList.remove('hidden');
             modal.classList.add('flex');
@@ -3350,8 +3506,7 @@
             const rawName = document.getElementById('newPlayerName')?.value || '';
             const banner = document.getElementById('duplicateWarningBanner');
             const textEl = document.getElementById('duplicateWarningText');
-            const saveBtn = document.getElementById('btnSavePlayerModal');
-            if (!banner || !textEl || !saveBtn) return;
+            if (!banner || !textEl) return;
 
             const conflict = findConflictingSpartanInRoster(rawName, editingPlayerId);
             if (conflict) {
@@ -3361,13 +3516,10 @@
                 } else {
                     textEl.innerHTML = `<strong>Escudo Anti-Clon Activo:</strong> Nombre demasiado similar a <strong>${conflict.existing.name}</strong> (${conflict.existing.pts} PTS). No se permite re-registrarse con variantes para cambiar de rango.`;
                 }
-                saveBtn.disabled = true;
-                saveBtn.classList.add('opacity-40', 'cursor-not-allowed');
             } else {
                 banner.classList.add('hidden');
-                saveBtn.disabled = false;
-                saveBtn.classList.remove('opacity-40', 'cursor-not-allowed');
             }
+            syncRecruitSaveButtonState();
         };
 
         window.savePlayerModal = async function() {
@@ -3382,6 +3534,30 @@
             if (!candidateKey || (window.LEGACY_DEMO_BLOCKLIST && window.LEGACY_DEMO_BLOCKLIST.has(candidateKey))) {
                 showToast('Gamertag no válido para el Roster Oficial.');
                 return;
+            }
+
+            const hub = window.HaloCommunityHub;
+            let shouldAutoClaimFirstTime = false;
+
+            if (!isAdminMode) {
+                if (!hub || !hub.isSignedIn || !hub.isSignedIn()) {
+                    showToast('Debes iniciar sesión con Google o Discord para reclutar un Spartan.');
+                    return;
+                }
+                const scanned = window._lastScannedRecruitStats;
+                if (!scanned || scanned.notFound || scanned.scannedGamertagKey !== candidateKey) {
+                    showToast('Primero haz clic en "Analizar Nivel" para verificar este Gamertag.');
+                    return;
+                }
+                if (!editingPlayerId && !(hub.hasLinkedGamertag && hub.hasLinkedGamertag())) {
+                    const consentChk = document.getElementById('recruitAutoClaimConsent');
+                    if (!consentChk || !consentChk.checked) {
+                        showToast('Marca la autorización de datos (Ley 1581) para vincular tu Gamertag.');
+                        consentChk?.focus();
+                        return;
+                    }
+                    shouldAutoClaimFirstTime = true;
+                }
             }
 
             // Si el Administrador o jugador vuelve a registrar explícitamente un perfil que antes había sido borrado, lo rehabilitamos
@@ -3405,7 +3581,9 @@
                 return;
             }
 
-            const pts = Math.max(1, Math.min(25, Number(document.getElementById('exactPlayerPts')?.value) || selectedNewTier.pts || 11));
+            const pts = isAdminMode
+                ? Math.max(1, Math.min(25, Number(document.getElementById('exactPlayerPts')?.value) || selectedNewTier.pts || 12))
+                : Math.max(1, Math.min(25, Math.round(Number(window._lastScannedRecruitStats.pts) || 12)));
             const rank = calculateRankFromPts(pts);
             let savedSpartanEntry = null;
 
@@ -3426,7 +3604,6 @@
                     rank: rank
                 };
                 window.roster.push(savedSpartanEntry);
-                showToast(`¡Spartan ${cleanName} reclutado en Rango ${rank} (${pts} PTS)!`);
             }
 
             closePlayerModal();
@@ -3434,6 +3611,17 @@
             updateBalancedTeamsUI();
             if (window.saveRosterToCloud) {
                 await window.saveRosterToCloud(null, candidateKey, savedSpartanEntry);
+            }
+
+            if (shouldAutoClaimFirstTime && hub && typeof hub.autoClaimRecruitedGamertag === 'function') {
+                const claimRes = await hub.autoClaimRecruitedGamertag(cleanName, true);
+                if (claimRes && claimRes.linked) {
+                    showToast(`¡${cleanName} reclutado en Rango ${rank} (${pts} PTS) y vinculado a tu cuenta!`);
+                } else {
+                    showToast(`¡${cleanName} reclutado en Rango ${rank} (${pts} PTS)! ${claimRes?.error || ''}`.trim());
+                }
+            } else if (!editingPlayerId) {
+                showToast(`¡Spartan ${cleanName} reclutado en Rango ${rank} (${pts} PTS)!`);
             }
         };
 
@@ -3488,11 +3676,43 @@
             }
             window._lastScannedRecruitStats = parsedStats;
             renderRecruitScannerResultCard(parsedStats);
+            syncRecruitSaveButtonState();
             const normKey = window.normalizeSpartanKey(rawTag);
             if (normKey && rawTag !== 'Spartan' && window.saveVerifiedProfileToCloud) {
                 window.saveVerifiedProfileToCloud(normKey, parsedStats);
             }
             showToast(`⚡ Smart Paste aplicado: Rango ${parsedStats.rank} (${parsedStats.pts} PTS).`);
+        };
+
+        window.updateDeepScanProgressUI = function(phase) {
+            const panel = document.getElementById('deepScanProgressPanel');
+            const roundEl = document.getElementById('deepScanRoundLabel');
+            const barEl = document.getElementById('deepScanProgressBar');
+            const statusEl = document.getElementById('scanProgressStatus');
+            if (!panel || !phase) return;
+            panel.classList.remove('hidden');
+            const pct = Math.min(100, Math.round((Number(phase.round || 1) / Number(phase.totalRounds || 3)) * 100));
+            if (roundEl) roundEl.textContent = `Ronda ${phase.round || 1} de ${phase.totalRounds || 3}`;
+            if (barEl) barEl.style.width = `${pct}%`;
+            if (statusEl && phase.label) {
+                statusEl.innerHTML = `<span class="text-cyan-300 font-semibold">${phase.label}</span>`;
+            }
+            const sources = phase.sources || {};
+            ['spartanRecord', 'dataHive', 'haloTracker', 'leafApp'].forEach(key => {
+                const pill = document.getElementById(`scanPill-${key}`);
+                if (!pill) return;
+                const st = sources[key] || 'idle';
+                pill.className = 'px-1.5 py-1 rounded truncate ';
+                if (st === 'ok') {
+                    pill.className += 'bg-emerald-500/25 border border-emerald-400/60 text-emerald-200';
+                } else if (st === 'checking') {
+                    pill.className += 'bg-cyan-500/25 border border-cyan-400/60 text-cyan-200 animate-pulse';
+                } else if (st === 'missing') {
+                    pill.className += 'bg-rose-950/60 border border-rose-500/40 text-rose-300';
+                } else {
+                    pill.className += 'bg-slate-800/90 text-slate-300';
+                }
+            });
         };
 
         // Función principal del botón "Analizar Nivel" al reclutar un Spartan
@@ -3505,18 +3725,22 @@
                 return;
             }
 
+            window._lastScannedRecruitStats = null;
             checkDuplicateSpartanLive();
+            syncRecruitSaveButtonState();
 
+            const scanBtn = document.getElementById('btnScanTracker');
             const scanIcon = document.getElementById('scanIcon');
             const scanBtnText = document.getElementById('scanBtnText');
             const statusEl = document.getElementById('scanProgressStatus');
             const linksRow = document.getElementById('externalVerifyLinksRow');
             const resultBox = document.getElementById('trackerResultBox');
 
+            if (scanBtn) scanBtn.disabled = true;
             if (scanIcon) scanIcon.className = 'fa-solid fa-spinner fa-spin';
-            if (scanBtnText) scanBtnText.innerText = 'Buscando...';
+            if (scanBtnText) scanBtnText.innerText = 'Analizando...';
             if (statusEl) {
-                statusEl.innerHTML = `<span class="text-cyan-300 font-semibold">Buscando a <strong>${rawTag}</strong> en Halo Tracker, SpartanRecord y HaloDataHive (60% KDR/K/D • 20% Rango • 20% Daño)...</span>`;
+                statusEl.innerHTML = `<span class="text-cyan-300 font-semibold">Ejecutando análisis minucioso en 3 rondas para <strong>${rawTag}</strong>...</span>`;
             }
 
             const encoded = encodeURIComponent(rawTag);
@@ -3528,13 +3752,20 @@
             if (htLink) htLink.href = `https://halotracker.com/halo-infinite/profile/xbl/${encoded}/overview`;
             if (linksRow) linksRow.classList.remove('hidden');
 
-            const stats = await window.fetchDualTelemetryForGamertag(rawTag, { allowRosterFallback: false });
-
-            if (scanIcon) scanIcon.className = 'fa-solid fa-satellite-dish';
-            if (scanBtnText) scanBtnText.innerText = 'Analizar Nivel';
+            let stats = null;
+            try {
+                stats = await window.fetchDualTelemetryForGamertag(rawTag, {
+                    allowRosterFallback: false,
+                    onProgress: (phase) => updateDeepScanProgressUI(phase)
+                });
+            } finally {
+                if (scanBtn) scanBtn.disabled = false;
+                if (scanIcon) scanIcon.className = 'fa-solid fa-satellite-dish';
+                if (scanBtnText) scanBtnText.innerText = 'Analizar Nivel';
+            }
 
             if (!stats || stats.notFound) {
-                // No se encontró información en ninguna de las 3 páginas
+                // No se encontró información en ninguna de las fuentes
                 if (resultBox) {
                     resultBox.classList.remove('hidden');
                     resultBox.innerHTML = `
@@ -3542,17 +3773,17 @@
                             <div class="flex items-center justify-between gap-2">
                                 <div class="flex items-center gap-2 font-orbitron font-bold text-xs text-rose-300">
                                     <i class="fa-solid fa-circle-exclamation text-rose-400 text-sm"></i>
-                                    <span>NO ENCONTRÉ NADA EN LAS 3 FUENTES</span>
+                                    <span>NO SE ENCONTRÓ TELEMETRÍA VERIFICADA</span>
                                 </div>
                                 <span class="telemetry-confidence-badge confidence-low">
                                     <i class="fa-solid fa-shield-halved"></i> Confianza: 0%
                                 </span>
                             </div>
                             <p class="text-xs text-slate-200 leading-relaxed">
-                                No se encontraron resultados públicos para <strong>"${rawTag}"</strong> en <strong>Halo Tracker</strong>, <strong>SpartanRecord</strong> ni <strong>HaloDataHive</strong> (0/3 páginas con datos).
+                                Tras las 3 rondas no obtuvimos datos públicos para <strong>"${rawTag}"</strong>. Para evitar rangos falsos, <strong>no se puede guardar sin telemetría verificada</strong>.
                             </p>
                             <div class="pt-1 flex flex-wrap items-center justify-between gap-2 text-[11px] border-t border-rose-500/30">
-                                <span class="text-amber-200">Puedes verificar el Gamertag, pegar sus stats o elegir sus 3 datos abajo manualmente:</span>
+                                <span class="text-amber-200">Abre uno de estos enlaces, copia toda la página (Ctrl+A / Ctrl+C) y usa el <strong>Pegado Inteligente</strong> abajo:</span>
                                 <div class="flex gap-1.5">
                                     <a href="https://spartanrecord.com/service_record/${encoded}" target="_blank" rel="noopener" class="px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/50 text-emerald-200 font-bold">SpartanRecord</a>
                                     <a href="https://halodatahive.com/Player/Infinite/${encoded}" target="_blank" rel="noopener" class="px-2 py-0.5 rounded bg-amber-500/20 border border-amber-400/50 text-amber-200 font-bold">HaloDataHive</a>
@@ -3563,15 +3794,17 @@
                     `;
                 }
                 if (statusEl) {
-                    statusEl.innerHTML = `<span class="text-rose-400 font-bold">⚠️ No encontré nada para "${rawTag}" en Halo Tracker, SpartanRecord ni HaloDataHive.</span>`;
+                    statusEl.innerHTML = `<span class="text-rose-400 font-bold">⚠️ Sin telemetría automática para "${rawTag}". Usa Smart Paste con tu página oficial o contacta al Admin.</span>`;
                 }
+                syncRecruitSaveButtonState();
                 document.getElementById('smartPasteTelemetryInput')?.focus();
-                showToast(`No encontré nada para "${rawTag}" en las 3 páginas.`);
+                showToast(`No encontramos datos automáticos para "${rawTag}". Usa Smart Paste.`);
                 return;
             }
 
             window._lastScannedRecruitStats = stats;
             renderRecruitScannerResultCard(stats);
+            syncRecruitSaveButtonState();
             showToast(`Análisis listo (${stats.foundSourcesCount}/3 fuentes): Rango ${stats.rank} (${stats.pts} PTS).`);
         };
 
@@ -3581,7 +3814,9 @@
             const statusEl = document.getElementById('scanProgressStatus');
             if (!resultBox || !stats) return;
 
+            window._isProgrammaticTierSync = true;
             selectTier(stats.rank, stats.pts);
+            window._isProgrammaticTierSync = false;
             const tierTitle = TIER_TITLES_MAP[stats.rank] || 'COMANDO ONI';
             const arenaLeagueLabel = getArenaLeagueNameFromCsr(stats.csr);
 
@@ -3684,19 +3919,19 @@
                     </div>
                 </div>
 
-                <!-- Promedio Ponderado: 60% KDR + 20% Rango Arena + 20% Daño (Editables en vivo) -->
+                <!-- Promedio Ponderado: 60% KDR + 20% Rango Arena + 20% Daño (Solo editable por Admin) -->
                 <div class="grid grid-cols-3 gap-1.5 text-center pt-1">
                     <div class="p-1.5 rounded bg-[#05162b] border border-amber-500/40">
                         <label class="text-[9px] text-amber-300 font-bold block">KDR / K/D (${wKd}%) • ${stats.kdScore ?? 'N/D'} PTS</label>
-                        <input id="liveInputKd" type="number" step="0.01" min="0.30" max="3.50" value="${stats.kd ?? ''}" placeholder="Ej: 1.08" oninput="recalculateFromLiveStatInputs()" class="w-full bg-transparent text-center font-orbitron font-bold text-xs text-white focus:outline-none border-b border-amber-500/30">
+                        <input id="liveInputKd" type="number" step="0.01" min="0.30" max="3.50" value="${stats.kd ?? ''}" placeholder="N/D" ${isAdminMode ? 'oninput="recalculateFromLiveStatInputs()"' : 'readonly disabled'} class="w-full bg-transparent text-center font-orbitron font-bold text-xs text-white focus:outline-none border-b border-amber-500/30 ${isAdminMode ? '' : 'opacity-80 cursor-not-allowed'}">
                     </div>
                     <div class="p-1.5 rounded bg-[#05162b] border border-cyan-500/40">
-                        <label class="text-[9px] text-cyan-300 font-bold block truncate" title="${arenaLeagueLabel}">CSRS / Ranked Arena (${wCsr}%) • ${stats.csrScore ?? 'N/D'} PTS</label>
-                        <input id="liveInputCsr" type="number" step="10" min="300" max="2400" value="${stats.csr ?? ''}" placeholder="Ej: 1200" oninput="recalculateFromLiveStatInputs()" class="w-full bg-transparent text-center font-orbitron font-bold text-xs text-white focus:outline-none border-b border-cyan-500/30">
+                        <label class="text-[9px] text-cyan-300 font-bold block truncate" title="${arenaLeagueLabel}">${stats.csrPlaylistLabel || 'CSRS / Ranked Arena'} (${wCsr}%) • ${stats.csrScore ?? 'N/D'} PTS</label>
+                        <input id="liveInputCsr" type="number" step="10" min="300" max="2400" value="${stats.csr ?? ''}" placeholder="N/D" ${isAdminMode ? 'oninput="recalculateFromLiveStatInputs()"' : 'readonly disabled'} class="w-full bg-transparent text-center font-orbitron font-bold text-xs text-white focus:outline-none border-b border-cyan-500/30 ${isAdminMode ? '' : 'opacity-80 cursor-not-allowed'}">
                     </div>
                     <div class="p-1.5 rounded bg-[#05162b] border border-emerald-500/40">
                         <label class="text-[9px] text-emerald-300 font-bold block">DAÑO (${wDmg}%) • ${stats.dmgScore ?? 'N/D'} PTS</label>
-                        <input id="liveInputDmg" type="number" step="50" min="1200" max="7500" value="${stats.dmgPerMatch ?? ''}" placeholder="Ej: 3450" oninput="recalculateFromLiveStatInputs()" class="w-full bg-transparent text-center font-orbitron font-bold text-xs text-white focus:outline-none border-b border-emerald-500/30">
+                        <input id="liveInputDmg" type="number" step="50" min="1200" max="7500" value="${stats.dmgPerMatch ?? ''}" placeholder="N/D" ${isAdminMode ? 'oninput="recalculateFromLiveStatInputs()"' : 'readonly disabled'} class="w-full bg-transparent text-center font-orbitron font-bold text-xs text-white focus:outline-none border-b border-emerald-500/30 ${isAdminMode ? '' : 'opacity-80 cursor-not-allowed'}">
                     </div>
                 </div>
             `;
@@ -3706,8 +3941,12 @@
             }
         };
 
-        // Recalcula en tiempo real cuando el usuario escribe números exactos en las cajas de KDR, CSR o Daño
+        // Recalcula en tiempo real cuando el Administrador ajusta manualmente KDR, CSR o Daño
         window.recalculateFromLiveStatInputs = function() {
+            if (!isAdminMode) {
+                showToast('🔒 Las métricas verificadas son definitivas y solo un Administrador puede ajustarlas.');
+                return;
+            }
             const rawTag = (document.getElementById('newPlayerName')?.value || 'Spartan').trim();
             const stats = window._lastScannedRecruitStats || { gamertag: rawTag };
             const rawCsr = parseFloat(document.getElementById('liveInputCsr')?.value);
@@ -3747,7 +3986,9 @@
             });
 
             window._lastScannedRecruitStats = stats;
+            window._isProgrammaticTierSync = true;
             selectTier(rank, consensus.pts);
+            window._isProgrammaticTierSync = false;
 
             const normKey = window.normalizeSpartanKey(stats.gamertag);
             if (normKey && window.saveVerifiedProfileToCloud) {
