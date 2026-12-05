@@ -319,6 +319,7 @@
         const overlay = document.createElement('div');
         overlay.id = 'tournamentModuleOverlay';
         overlay.className = 'fixed inset-0 z-[90] hidden overflow-y-auto bg-[#0b0c0e] text-slate-100 pb-12';
+        overlay.style.zIndex = '90';
         overlay.innerHTML = `
             <header class="sticky top-0 z-50 bg-[#0d0f13]/95 backdrop-blur-md border-b border-[#c9a255]/45 px-3 sm:px-6 py-2.5 shadow-xl">
                 <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2.5">
@@ -701,14 +702,34 @@
         document.getElementById('trnNav-bracket').onclick = () => setSubView('bracket');
         document.getElementById('trnNav-winners').onclick = () => setSubView('winners');
 
+        const overlay = document.getElementById('tournamentModuleOverlay');
+        if (overlay && !overlay.dataset.cfgDelegated) {
+            overlay.dataset.cfgDelegated = '1';
+            overlay.addEventListener('click', (e) => {
+                const targetBtn = e.target?.closest?.('[id^="trnCfgFmt-"], [id^="trnCfgBo-"], [id^="trnCfgElim-"]');
+                if (!targetBtn) return;
+                const bid = targetBtn.id || '';
+                if (bid.startsWith('trnCfgFmt-')) {
+                    setCfg('format', bid.replace('trnCfgFmt-', ''));
+                } else if (bid.startsWith('trnCfgBo-')) {
+                    setCfg('bestOf', Number(bid.replace('trnCfgBo-', '')) || 3);
+                } else if (bid.startsWith('trnCfgElim-')) {
+                    setCfg('elimination', bid.replace('trnCfgElim-', ''));
+                }
+            });
+        }
+
         ['2v2', '3v3', '4v4'].forEach(f => {
-            document.getElementById(`trnCfgFmt-${f}`).onclick = () => setCfg('format', f);
+            const btn = document.getElementById(`trnCfgFmt-${f}`);
+            if (btn) btn.onclick = () => setCfg('format', f);
         });
         [3, 5].forEach(b => {
-            document.getElementById(`trnCfgBo-${b}`).onclick = () => setCfg('bestOf', b);
+            const btn = document.getElementById(`trnCfgBo-${b}`);
+            if (btn) btn.onclick = () => setCfg('bestOf', b);
         });
         ['simple', 'double'].forEach(e => {
-            document.getElementById(`trnCfgElim-${e}`).onclick = () => setCfg('elimination', e);
+            const btn = document.getElementById(`trnCfgElim-${e}`);
+            if (btn) btn.onclick = () => setCfg('elimination', e);
         });
 
         document.getElementById('trnBtnSelectAllRoster').onclick = () => {
@@ -1897,11 +1918,15 @@
         const hasUrlTorneo = Boolean(preParams.get('torneo'));
         const wantsCreate = !hasUrlTorneo && (!initialView || initialView === 'create');
         if (wantsCreate && window.HaloCommunityHub && typeof window.HaloCommunityHub.requireGoogleForAction === 'function') {
-            const allowed = window.HaloCommunityHub.requireGoogleForAction('crear un Torneo HCS', () => {
-                openTournamentModule('create');
+            window.HaloCommunityHub.requireGoogleForAction('crear un Torneo HCS', () => {
+                openTournamentModuleInternal('create');
             });
-            if (!allowed) return;
+            return;
         }
+        return openTournamentModuleInternal(initialView);
+    }
+
+    async function openTournamentModuleInternal(initialView) {
 
         try { window.sessionStorage?.removeItem('unsc_trn_user_exited'); } catch (e) {}
         if (typeof window.toggleSidebar === 'function') {
