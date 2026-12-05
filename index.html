@@ -405,7 +405,7 @@
                     <i class="fa-solid fa-crown text-amber-300"></i>
                     <span>Salón de la Fama</span>
                 </button>
-                <button type="button" onclick="openHowItWorksModal('balance')" class="ek-btn min-h-[40px] px-3.5 py-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/60 text-cyan-100 font-orbitron font-bold text-xs flex items-center gap-2 shrink-0">
+                <button type="button" onclick="openHowItWorksModal('pase')" class="ek-btn min-h-[40px] px-3.5 py-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/60 text-cyan-100 font-orbitron font-bold text-xs flex items-center gap-2 shrink-0">
                     <i class="fa-solid fa-circle-play text-cyan-300"></i>
                     <span>¿Cómo Funciona?</span>
                 </button>
@@ -1914,7 +1914,7 @@
                             </div>
                             <div>
                                 <div class="flex items-center gap-2 flex-wrap">
-                                    <h4 class="font-orbitron font-bold text-xs sm:text-sm text-white">Tráiler Promocional · Modo Torneo</h4>
+                                    <h4 class="font-orbitron font-bold text-xs sm:text-sm text-white">Tráiler Oficial · Pase Spartan &amp; Halo Match</h4>
                                     <span id="adminTrailerStatusPill" class="ek-morph px-2 py-0.5 rounded-full bg-slate-800 border border-slate-700 text-slate-300 text-[10px] font-semibold whitespace-nowrap">Cargando...</span>
                                 </div>
                                 <p class="text-xs text-slate-400 mt-1">Se reproduce al pasar el menú principal. Solo tiene la <strong>✕</strong> para cerrarlo.</p>
@@ -2091,8 +2091,8 @@
                             <i class="fa-solid fa-film text-xs"></i>
                         </span>
                         <div>
-                            <div class="font-orbitron font-bold text-xs text-white">Tráiler Modo Torneo &amp; Discord (22s)</div>
-                            <div class="text-[11px] text-slate-300">Mira cómo funcionan las partidas, el Bracket y Parcero</div>
+                            <div class="font-orbitron font-bold text-xs text-white">Tráiler Oficial Halo Match • Pase Spartan</div>
+                            <div class="text-[11px] text-slate-300">Descubre cómo funciona tu perfil, MVP, Dúo/Némesis, Torneos y Tribunal</div>
                         </div>
                     </div>
                     <button id="howItWorksVideoBtn" type="button" onclick="toggleHowItWorksVideo()" class="ek-btn min-h-[38px] px-3 py-1.5 rounded-lg bg-[#c9a255] hover:bg-[#dfb868] text-black font-orbitron font-bold text-[11px] flex items-center gap-1.5 shrink-0">
@@ -2101,14 +2101,15 @@
                 </div>
                 <div id="howItWorksVideoWrap" class="hidden border-t border-[#c9a255]/30 bg-black aspect-video w-full">
                     <video id="howItWorksVideoEl" class="w-full h-full object-contain" controls playsinline preload="none">
-                        <source src="assets/torneo-promo.mp4" type="video/mp4">
+                        <source src="assets/torneo-promo.mp4?v=20261205c" type="video/mp4">
                     </video>
                 </div>
             </div>
 
-            <!-- 5 Pestañas Deslizables en Celular -->
+            <!-- 6 Pestañas Deslizables en Celular -->
             <div class="overflow-x-auto no-scrollbar pb-1" style="touch-action: pan-x;">
                 <div class="flex items-center gap-1.5 min-w-max">
+                    <button type="button" data-hiw-tab="pase" onclick="switchHowItWorksTab('pase')" class="ek-btn min-h-[38px] px-3 py-1.5 rounded-lg font-orbitron font-bold text-[11px] border">⭐ Pase Spartan</button>
                     <button type="button" data-hiw-tab="balance" onclick="switchHowItWorksTab('balance')" class="ek-btn min-h-[38px] px-3 py-1.5 rounded-lg font-orbitron font-bold text-[11px] border">⚖️ Balanceador</button>
                     <button type="button" data-hiw-tab="torneo" onclick="switchHowItWorksTab('torneo')" class="ek-btn min-h-[38px] px-3 py-1.5 rounded-lg font-orbitron font-bold text-[11px] border">🏆 Torneo</button>
                     <button type="button" data-hiw-tab="coach" onclick="switchHowItWorksTab('coach')" class="ek-btn min-h-[38px] px-3 py-1.5 rounded-lg font-orbitron font-bold text-[11px] border">🧠 Coach IA</button>
@@ -2119,11 +2120,29 @@
 
             <!-- Contenido Dinámico de Pestañas -->
             <div class="space-y-3 text-xs sm:text-sm text-slate-200 leading-relaxed">
-                <div data-hiw-panel="balance" class="p-4 rounded-xl bg-[#051324] border border-cyan-500/35 space-y-3">
-                    <strong class="font-orbitron text-cyan-300 block">1. Equilibrio Matemático + Lotería de Mapas (2v2 / 3v3 / 4v4)</strong>
+                <div data-hiw-panel="pase" class="p-4 rounded-xl bg-[#051324] border border-amber-400/50 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <strong class="font-orbitron text-amber-300 block">⭐ Pase Spartan (Con Google o Discord) — Tu Carrera en Halo Match</strong>
+                        <span class="px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/50 text-emerald-200 font-orbitron text-[10px] font-bold">100% GRATIS</span>
+                    </div>
+                    <p>Al iniciar sesión con <strong>Google o Discord</strong> y vincular tu Gamertag una sola vez, desbloqueas todas las funciones competitivas de la comunidad:</p>
+                    <ul class="space-y-2 text-xs text-slate-200 list-none">
+                        <li class="p-2.5 rounded-lg bg-black/35 border border-cyan-500/30">📝 <strong>Registrar Partidas &amp; Marcar MVP (<code>MATCH #XXXX</code>):</strong> al terminar un 4v4, 3v3 o 2v2, escribe el código del match o torneo, sube el marcador final y vota al <strong>MVP oficial</strong> para darle gloria en el ranking mensual.</li>
+                        <li class="p-2.5 rounded-lg bg-black/35 border border-emerald-500/30">🤝 <strong>Tu Mejor Compañero y Tu Némesis:</strong> entra a <em>Mi Perfil Spartan HCS</em> para ver automáticamente con qué jugador ganas más (<strong>Tu Dúo</strong>), quién es tu rival más difícil (<strong>Tu Némesis</strong>), tus victorias, MVPs y medallas.</li>
+                        <li class="p-2.5 rounded-lg bg-black/35 border border-amber-500/30">🎬 <strong>Clip de la Semana:</strong> sube tu mejor jugada (YouTube, Xbox o Twitch) y vota por el mejor clip de la comunidad.</li>
+                        <li class="p-2.5 rounded-lg bg-black/35 border border-indigo-500/30">🟢 <strong>¿Quién juega hoy? (4v4 esta noche):</strong> apúntate con 1 toque para avisar que estás listo y cargar la sala directo al balanceador.</li>
+                    </ul>
+                    <button type="button" onclick="closeHowItWorksModal(); if(window.HaloCommunityHub?.isSignedIn?.() && window.HaloCommunityHub?.hasLinkedGamertag?.()){ window.openSpartanProfileModal?.(); } else if(window.HaloCommunityHub?.isSignedIn?.()){ window.openSpartanClaimModal?.(); } else { window.openGoogleWelcomeModal?.('Activa tu Pase Spartan con Google o Discord para registrar partidas, descubrir tu Dúo/Némesis y votar MVP.'); }" class="ek-btn min-h-[42px] w-full sm:w-auto px-4 py-2 rounded-lg bg-amber-400 hover:bg-amber-300 text-black font-orbitron font-black text-xs">
+                        ⭐ Activar / Ver Mi Pase Spartan →
+                    </button>
+                </div>
+
+                <div data-hiw-panel="balance" class="hidden p-4 rounded-xl bg-[#051324] border border-cyan-500/35 space-y-3">
+                    <strong class="font-orbitron text-cyan-300 block">1. Equilibrio Matemático + Reclutamiento Verificado (2v2 / 3v3 / 4v4)</strong>
                     <p>Elige 4, 6 u 8 jugadores del Roster. El algoritmo evalúa todas las combinaciones posibles y divide a <span class="text-cyan-300 font-bold">UNSC Eagle</span> y <span class="text-rose-400 font-bold">Banished Cobra</span> con la menor diferencia de puntos posible, además de sortear mapa oficial y modo sin repetir.</p>
-                    <div class="text-xs text-slate-300 bg-black/30 rounded-lg p-2.5 border border-cyan-500/20">
-                        ✅ <strong>Escáner de Triple Análisis:</strong> Al reclutar un jugador nuevo cruza <em>SpartanRecord</em>, <em>HaloDataHive</em> y <em>Halo Tracker</em> automáticamente y bloquea duplicados.
+                    <div class="space-y-1.5 text-xs text-slate-300 bg-black/30 rounded-lg p-2.5 border border-cyan-500/20">
+                        <div>🛡️ <strong>Escáner Triple en 3 Rondas (Anti-Smurfing):</strong> para reclutar un Spartan debes entrar con Google o Discord. El sistema analiza a fondo <em>SpartanRecord</em>, <em>HaloDataHive</em>, <em>Halo Tracker</em> y <em>LeafApp</em> y <strong>fija el rango oficial automáticamente</strong> (nadie puede ponerse un rango más bajo a mano).</div>
+                        <div>👥 <strong>Primer ingreso y amigos:</strong> si es tu primera vez, tu Gamertag queda vinculado automáticamente a tu cuenta. Luego también puedes reclutar amigos para completar la sala.</div>
                     </div>
                     <button type="button" onclick="closeHowItWorksModal()" class="ek-btn min-h-[42px] w-full sm:w-auto px-4 py-2 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-black font-orbitron font-bold text-xs">
                         Ir a Armar Partida →
@@ -2131,10 +2150,11 @@
                 </div>
 
                 <div data-hiw-panel="torneo" class="hidden p-4 rounded-xl bg-[#051324] border border-amber-500/35 space-y-3">
-                    <strong class="font-orbitron text-amber-300 block">2. Modo Torneo HCS + Bracket en Vivo + Podio Winners</strong>
-                    <p>Organiza torneos de 2 a 16 equipos (Simple o Doble Eliminación). Cada equipo recibe color oficial, emblema y canal de voz en Discord. Los ganadores entran directo al historial oficial de <strong>Winners</strong>.</p>
-                    <div class="text-xs text-slate-300 bg-black/30 rounded-lg p-2.5 border border-amber-500/20">
-                        🔗 Puedes compartir el link directo <code>?torneo=TRN-XXXX</code> por WhatsApp o Discord para que todos sigan las llaves en vivo desde el celular.
+                    <strong class="font-orbitron text-amber-300 block">2. Modo Torneo HCS + Bracket en Vivo + MVP Oficial</strong>
+                    <p>Con tu sesión de Google o Discord organiza torneos de 2 a 16 equipos (Simple o Doble Eliminación, Bo3 o Bo5). Cada equipo recibe color oficial, emblema y canal de voz en Discord.</p>
+                    <div class="space-y-1.5 text-xs text-slate-300 bg-black/30 rounded-lg p-2.5 border border-amber-500/20">
+                        <div>🏆 <strong>Podio Winners &amp; MVP de Torneo (<code>TRN-XXXX</code>):</strong> los campeones entran directo al historial de <strong>Winners</strong> y los jugadores pueden registrar al <strong>MVP de cada serie</strong> en Comunidad, sumando al <strong>Salón de la Fama</strong>.</div>
+                        <div>🔗 Comparte el link directo <code>?torneo=TRN-XXXX</code> por WhatsApp o Discord para seguir las llaves en vivo desde el celular.</div>
                     </div>
                     <button type="button" onclick="closeHowItWorksModal(); openTournamentModule('create');" class="ek-btn min-h-[42px] w-full sm:w-auto px-4 py-2 rounded-lg bg-amber-400 hover:bg-amber-300 text-black font-orbitron font-bold text-xs">
                         🏆 Abrir Modo Torneo →
@@ -2166,12 +2186,12 @@
                 </div>
 
                 <div data-hiw-panel="tribunal" class="hidden p-4 rounded-xl bg-[#051324] border border-amber-500/35 space-y-3">
-                    <strong class="font-orbitron text-amber-300 block">5. Tribunal Spartan ONI (Ajuste Justo por Votación Comunitaria)</strong>
-                    <p>Cualquier jugador o el Administrador puede activar el Tribunal <strong>máximo 1 vez al día</strong>. Durante <strong>4 minutos</strong> aparece un aviso en vivo en la pantalla de todos para votar.</p>
+                    <strong class="font-orbitron text-amber-300 block">5. Tribunal Spartan ONI (Identidad Verificada Anti-Trampa)</strong>
+                    <p>Cualquier jugador con su <strong>Pase Spartan</strong> (Google o Discord) puede activar el Tribunal <strong>máximo 1 vez al día</strong>. Durante <strong>4 minutos</strong> aparece un aviso en vivo para que el Roster vote quién merece subir o bajar 1 punto.</p>
                     <ul class="space-y-1.5 text-xs text-slate-200 list-none">
-                        <li class="p-2 rounded bg-black/35 border border-slate-700/80">🛡️ <strong>Anti-trampa por red diferente:</strong> Se necesitan mínimo <strong>8 votos desde 8 redes/IPs distintas</strong> (si varios celulares usan el mismo Wi-Fi, bloquea el voto repetido).</li>
-                        <li class="p-2 rounded bg-black/35 border border-slate-700/80">📊 <strong>Consenso final:</strong> El más votado para subir gana <strong>+1 PT</strong> y el más votado para bajar recibe <strong>-1 PT</strong>. Al terminar los 4 minutos, todos ven la conclusión en pantalla.</li>
-                        <li class="p-2 rounded bg-black/35 border border-slate-700/80">⚖️ <strong>Sin quórum o empate exacto:</strong> Si votan menos de 8 redes o hay empate exacto, <strong>no se ajusta ningún punto</strong> y se pide hacer el Tribunal otro día.</li>
+                        <li class="p-2 rounded bg-black/35 border border-slate-700/80">🔒 <strong>Identidad automática sin trampas:</strong> el sistema detecta automáticamente tu Gamertag verificado (no puedes elegir otro perfil ni votarte a ti mismo).</li>
+                        <li class="p-2 rounded bg-black/35 border border-slate-700/80">🛡️ <strong>1 voto por cuenta y por red distinta:</strong> se necesitan mínimo <strong>8 votos desde 8 redes/IPs diferentes</strong> (si varios celulares usan el mismo Wi-Fi, bloquea el voto repetido).</li>
+                        <li class="p-2 rounded bg-black/35 border border-slate-700/80">📊 <strong>Consenso final:</strong> el más votado para subir gana <strong>+1 PT</strong> y el más votado para bajar recibe <strong>-1 PT</strong>. Si votan menos de 8 redes o hay empate exacto, no se ajusta ningún punto.</li>
                     </ul>
                     <button type="button" onclick="closeHowItWorksModal(); openTribunalModal();" class="ek-btn min-h-[42px] w-full sm:w-auto px-4 py-2 rounded-lg bg-amber-400 hover:bg-amber-300 text-black font-orbitron font-bold text-xs">
                         ⚖️ Abrir Tribunal ahora →
@@ -3197,7 +3217,7 @@
         };
 
         window.switchHowItWorksTab = function(tabId) {
-            const activeTab = tabId || 'balance';
+            const activeTab = tabId || 'pase';
             document.querySelectorAll('#howItWorksModal [data-hiw-tab]').forEach(btn => {
                 const isAct = btn.dataset.hiwTab === activeTab;
                 btn.className = isAct
@@ -3239,7 +3259,7 @@
         window.openHowItWorksModal = function(initialTab) {
             const m = document.getElementById('howItWorksModal');
             if (m) {
-                window.switchHowItWorksTab(initialTab || 'balance');
+                window.switchHowItWorksTab(initialTab || 'pase');
                 m.classList.remove('hidden');
                 m.classList.add('flex');
             }
@@ -5651,20 +5671,24 @@
 
             <div class="relative bg-black aspect-video w-full">
                 <video id="torneoPromoVideo" class="w-full h-full object-contain" playsinline preload="metadata" controls controlsList="nodownload">
-                    <source src="assets/torneo-promo.mp4" type="video/mp4">
+                    <source src="assets/torneo-promo.mp4?v=20261205c" type="video/mp4">
                 </video>
                 <button type="button" id="torneoPromoUnmuteBtn" onclick="window.HaloTorneoPromo?.unmute()"
                     class="hidden absolute bottom-14 left-1/2 -translate-x-1/2 z-20 px-4 py-2 rounded-full bg-[#c9a255] hover:bg-[#dfb868] text-black font-orbitron font-bold text-xs shadow-xl flex items-center gap-2">
-                    <i class="fa-solid fa-volume-high"></i> Activar sonido del Sargento
+                    <i class="fa-solid fa-volume-high"></i> Activar sonido
                 </button>
             </div>
 
             <div class="px-4 py-3 bg-[#0f131b] border-t border-[#c9a255]/30 flex flex-wrap items-center justify-between gap-2">
                 <div class="flex items-center gap-2 text-xs">
-                    <span class="px-2 py-0.5 rounded bg-[#c9a255]/20 border border-[#c9a255]/50 text-[#facc15] font-orbitron font-bold text-[10px]">NUEVO MODO</span>
-                    <span class="text-slate-200 font-semibold">Torneo HCS • Bracket en vivo • Discord Parcero • Podio Winners</span>
+                    <span class="px-2 py-0.5 rounded bg-cyan-500/20 border border-cyan-400/50 text-cyan-200 font-orbitron font-bold text-[10px]">PASE SPARTAN</span>
+                    <span class="text-slate-200 font-semibold">Partidas &amp; MVP • Dúo / Némesis • Clips • Torneos HCS • Tribunal</span>
                 </div>
                 <div class="flex items-center gap-2 ml-auto">
+                    <button type="button" onclick="window.HaloTorneoPromo?.openPaseSpartan()"
+                        class="px-3.5 py-1.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/60 text-cyan-100 font-orbitron font-bold text-xs transition shadow">
+                        ⭐ Activar Pase Spartan
+                    </button>
                     <button type="button" onclick="window.HaloTorneoPromo?.goToTorneo()"
                         class="px-3.5 py-1.5 rounded-lg bg-[#c9a255] hover:bg-[#dfb868] text-black font-orbitron font-bold text-xs transition shadow">
                         🏆 Ir al Modo Torneo
@@ -5802,11 +5826,23 @@
                 }
             }
 
+            function openPaseSpartan() {
+                closePromoModal();
+                if (window.HaloCommunityHub?.isSignedIn?.() && window.HaloCommunityHub?.hasLinkedGamertag?.()) {
+                    window.openSpartanProfileModal?.();
+                } else if (window.HaloCommunityHub?.isSignedIn?.()) {
+                    window.openSpartanClaimModal?.();
+                } else {
+                    window.openGoogleWelcomeModal?.('Activa tu Pase Spartan con Google o Discord para registrar partidas, descubrir tu Dúo/Némesis, subir clips y votar MVP.');
+                }
+            }
+
             window.HaloTorneoPromo = {
                 open: openPromoModal,
                 close: closePromoModal,
                 unmute: unmutePromo,
                 goToTorneo,
+                openPaseSpartan,
                 maybeAutoOpenAfterMenu,
                 getPromoConfig,
                 isPromoActive,
