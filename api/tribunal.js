@@ -205,14 +205,14 @@ export function createTribunalHandler(customStore) {
         const body = (typeof req.body === 'string') ? JSON.parse(req.body || '{}') : (req.body || {});
         const action = String(body.action || '').trim().toLowerCase();
 
-        // 1) INICIAR TRIBUNAL (Exclusivo para jugadores registrados con Google + Gamertag, máx 1 vez/día, 4 min exactos)
+        // 1) INICIAR TRIBUNAL (Exclusivo para jugadores registrados con Google o Discord + Gamertag, máx 1 vez/día, 4 min exactos)
         if (action === 'start') {
             const googleUser = readGoogleSessionFromReq(req);
             if (!googleUser || !googleUser.uid) {
                 return res.status(401).json({
                     ok: false,
                     error: 'GOOGLE_AUTH_REQUIRED',
-                    message: 'Solo jugadores registrados con Google pueden iniciar el Tribunal Spartan.'
+                    message: 'Solo jugadores registrados con Google o Discord pueden iniciar el Tribunal Spartan.'
                 });
             }
 
@@ -268,8 +268,29 @@ export function createTribunalHandler(customStore) {
             return res.status(200).json({ ok: true, session: sanitizePublicSession(session) });
         }
 
-        // 2) EMITIR VOTO ANTI-TRAMPA (1 por Spartan + 1 por red pública diferente)
+        // 2) EMITIR VOTO ANTI-TRAMPA (Identidad verificada por Google/Discord + 1 voto por Spartan + 1 por red)
         if (action === 'vote') {
+            const sessionUser = readGoogleSessionFromReq(req);
+            if (!sessionUser || !sessionUser.uid) {
+                return res.status(401).json({
+                    ok: false,
+                    error: 'GOOGLE_AUTH_REQUIRED',
+                    message: 'Inicia sesión con Google o Discord para emitir tu voto verificado en el Tribunal.'
+                });
+            }
+
+            const userProfile = typeof store.getUserProfile === 'function'
+                ? await store.getUserProfile(sessionUser.uid)
+                : null;
+            const verifiedGamertag = String(userProfile?.gamertag || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+            if (verifiedGamertag.length < 2) {
+                return res.status(403).json({
+                    ok: false,
+                    error: 'GAMERTAG_REQUIRED',
+                    message: 'Vincula primero tu Gamertag en tu Pase Spartan para poder votar.'
+                });
+            }
+
             const session = await store.getSession();
             if (!session || session.status !== 'open') {
                 return res.status(400).json({ ok: false, error: 'TRIBUNAL_CLOSED', message: 'No hay ningún Tribunal abierto en este momento.' });
@@ -278,15 +299,37 @@ export function createTribunalHandler(customStore) {
                 return res.status(400).json({ ok: false, error: 'TRIBUNAL_EXPIRED', message: 'El tiempo de 4 minutos del Tribunal ya terminó.' });
             }
 
-            const voterId = String(body.voterId || '').trim();
-            const voterName = String(body.voterName || '').trim().slice(0, 40);
+            const normIdentity = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+            const verifiedNorm = normIdentity(verifiedGamertag);
+            const rosterDoc = typeof store.getRosterPlayers === 'function' ? await store.getRosterPlayers() : null;
+            const rosterPlayers = Array.isArray(rosterDoc?.players) ? rosterDoc.players : [];
+            const matchedRosterPlayer = rosterPlayers.find((p) => {
+                if (!p || !p.name) return false;
+                return normIdentity(p.name) === verifiedNorm;
+            }) || null;
+
+            // Identidad determinada 100% por el servidor (jamás confiar en body.voterId / body.voterName)
+            const voterId = matchedRosterPlayer && matchedRosterPlayer.id
+                ? String(matchedRosterPlayer.id).trim()
+                : `uid:${String(sessionUser.uid).trim()}`;
+            const voterName = matchedRosterPlayer && matchedRosterPlayer.name
+                ? String(matchedRosterPlayer.name).trim().slice(0, 40)
+                : verifiedGamertag;
+
             const plusId = String(body.plusId || '').trim();
             const minusId = String(body.minusId || '').trim();
 
-            if (!voterId || !plusId || !minusId) {
-                return res.status(400).json({ ok: false, error: 'MISSING_FIELDS', message: 'Elige tu perfil, a quién subir +1 PT y a quién bajar -1 PT.' });
+            if (!plusId || !minusId) {
+                return res.status(400).json({ ok: false, error: 'MISSING_FIELDS', message: 'Elige a quién subir +1 PT y a quién bajar -1 PT.' });
             }
-            if (voterId === plusId || voterId === minusId) {
+            const plusPlayer = rosterPlayers.find((p) => String(p?.id || '').trim() === plusId) || null;
+            const minusPlayer = rosterPlayers.find((p) => String(p?.id || '').trim() === minusId) || null;
+            const isSelfTarget = (targetId, targetObj) => {
+                if (targetId === voterId) return true;
+                if (targetObj && verifiedNorm && normIdentity(targetObj.name) === verifiedNorm) return true;
+                return false;
+            };
+            if (isSelfTarget(plusId, plusPlayer) || isSelfTarget(minusId, minusPlayer)) {
                 return res.status(400).json({ ok: false, error: 'SELF_VOTE', message: 'No puedes votar por ti mismo.' });
             }
             if (plusId === minusId) {

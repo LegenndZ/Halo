@@ -4468,15 +4468,42 @@
             modal.classList.remove('flex');
         };
 
+        window.getMyVerifiedTribunalProfile = function() {
+            const hubState = window.HaloCommunityHub?.getState?.() || {};
+            const user = hubState.user || null;
+            const gamertag = String(hubState.profile?.gamertag || '').trim();
+            const normTarget = typeof window.normalizeSpartanKey === 'function'
+                ? window.normalizeSpartanKey(gamertag)
+                : gamertag.toLowerCase().replace(/[^a-z0-9]/g, '');
+            const rosterPlayer = (gamertag && Array.isArray(window.roster))
+                ? window.roster.find((p) => {
+                    const pKey = typeof window.normalizeSpartanKey === 'function'
+                        ? window.normalizeSpartanKey(p?.name || '')
+                        : String(p?.name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+                    return Boolean(pKey && normTarget && pKey === normTarget);
+                }) || null
+                : null;
+            const voterId = rosterPlayer?.id
+                ? String(rosterPlayer.id)
+                : (user?.uid && gamertag ? `uid:${user.uid}` : '');
+            return {
+                signedIn: Boolean(user),
+                hasGamertag: Boolean(gamertag),
+                gamertag,
+                normTarget,
+                rosterPlayer,
+                voterId
+            };
+        };
+
         window.startNewTribunalSession = async function() {
             const executeStart = async () => {
-                const profileTag = window.HaloCommunityHub?.getState?.()?.profile?.gamertag || '';
-                const initName = document.getElementById('tribunalInitiatorInp')?.value?.trim() || profileTag || (isAdminMode ? 'Admin Principal' : 'Comunidad');
                 try {
                     const res = await fetch('/api/tribunal', {
                         method: 'POST',
+                        credentials: 'same-origin',
                         headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ action: 'start', initiatorName: initName })
+                        body: JSON.stringify({ action: 'start' })
                     });
                     const data = await res.json();
                     if (!res.ok || !data.ok) {
@@ -4486,7 +4513,8 @@
                     }
                     activeTribunalSession = data.session;
                     _tribunalCanStartToday = false;
-                    myTribunalVoterId = '';
+                    const myProfile = window.getMyVerifiedTribunalProfile();
+                    myTribunalVoterId = myProfile.voterId || '';
                     myTribunalPlusTargetId = '';
                     myTribunalMinusTargetId = '';
                     updateTribunalBannerUI();
@@ -4506,44 +4534,56 @@
 
         window.submitMyTribunalVote = async function() {
             if (!activeTribunalSession || activeTribunalSession.status !== 'open') return;
-            if (!myTribunalVoterId || !myTribunalPlusTargetId || !myTribunalMinusTargetId) {
-                showToast('Selecciona tu perfil, a quién subirle +1 PT y a quién bajarle -1 PT.');
-                return;
-            }
-            if (myTribunalVoterId === myTribunalPlusTargetId || myTribunalVoterId === myTribunalMinusTargetId) {
-                showToast('No puedes votar por ti mismo.');
-                return;
-            }
-            if (myTribunalPlusTargetId === myTribunalMinusTargetId) {
-                showToast('El jugador que sube +1 PT y el que baja -1 PT deben ser distintos.');
-                return;
-            }
-
-            const voterObj = (window.roster || []).find(p => String(p.id) === String(myTribunalVoterId));
-            try {
-                const res = await fetch('/api/tribunal', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        action: 'vote',
-                        voterId: myTribunalVoterId,
-                        voterName: voterObj ? voterObj.name : myTribunalVoterId,
-                        plusId: myTribunalPlusTargetId,
-                        minusId: myTribunalMinusTargetId
-                    })
-                });
-                const data = await res.json();
-                if (!res.ok || !data.ok) {
-                    showToast(data?.message || 'No se pudo registrar tu voto.');
+            const executeVote = async () => {
+                const myProfile = window.getMyVerifiedTribunalProfile();
+                myTribunalVoterId = myProfile.voterId || '';
+                if (!myProfile.signedIn || !myProfile.hasGamertag || !myTribunalVoterId) {
+                    showToast('Debes tener tu cuenta vinculada a tu Gamertag para votar en el Tribunal.');
                     return;
                 }
-                activeTribunalSession = data.session;
-                updateTribunalBannerUI();
-                renderTribunalModalContent();
-                showToast(`✅ Voto válido registrado (${data.voteCount}/8 redes distintas).`);
-            } catch (e) {
-                showToast('Error de conexión al registrar tu voto.');
+                if (!myTribunalPlusTargetId || !myTribunalMinusTargetId) {
+                    showToast('Elige a quién subirle +1 PT y a quién bajarle -1 PT.');
+                    return;
+                }
+                if (myTribunalVoterId === myTribunalPlusTargetId || myTribunalVoterId === myTribunalMinusTargetId) {
+                    showToast('No puedes votar por ti mismo.');
+                    return;
+                }
+                if (myTribunalPlusTargetId === myTribunalMinusTargetId) {
+                    showToast('El jugador que sube +1 PT y el que baja -1 PT deben ser distintos.');
+                    return;
+                }
+
+                try {
+                    const res = await fetch('/api/tribunal', {
+                        method: 'POST',
+                        credentials: 'same-origin',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            action: 'vote',
+                            plusId: myTribunalPlusTargetId,
+                            minusId: myTribunalMinusTargetId
+                        })
+                    });
+                    const data = await res.json();
+                    if (!res.ok || !data.ok) {
+                        showToast(data?.message || 'No se pudo registrar tu voto.');
+                        return;
+                    }
+                    activeTribunalSession = data.session;
+                    updateTribunalBannerUI();
+                    renderTribunalModalContent();
+                    showToast(`✅ Voto verificado registrado (${data.voteCount}/8 redes distintas).`);
+                } catch (e) {
+                    showToast('Error de conexión al registrar tu voto.');
+                }
+            };
+
+            if (window.HaloCommunityHub && typeof window.HaloCommunityHub.requireGoogleForAction === 'function') {
+                window.HaloCommunityHub.requireGoogleForAction('votar en el Tribunal Spartan', executeVote);
+                return;
             }
+            await executeVote();
         };
 
         window.finalizeTribunalByAdmin = async function() {
@@ -4563,6 +4603,8 @@
             const voteCount = Object.keys(votesObj).length;
             const todayCO = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
             const ranToday = Boolean(activeTribunalSession && activeTribunalSession.lastRunDateCO === todayCO);
+            const myProfile = window.getMyVerifiedTribunalProfile();
+            myTribunalVoterId = myProfile.voterId || '';
 
             if (!activeTribunalSession || activeTribunalSession.status !== 'open') {
                 const v = activeTribunalSession?.status === 'closed' ? activeTribunalSession.verdict : null;
@@ -4596,20 +4638,30 @@
                     }
                 }
 
+                const startIdentityHtml = myProfile.signedIn && myProfile.hasGamertag
+                    ? `<div class="px-3 py-2 rounded-lg bg-[#051324] border border-emerald-400/50 text-xs text-emerald-200 flex items-center justify-center gap-2 flex-1">
+                            <i class="fa-solid fa-lock text-emerald-300"></i>
+                            <span>Tu perfil verificado: <strong class="text-white">${ekEscapeHtml(myProfile.gamertag)}</strong></span>
+                       </div>`
+                    : `<div class="px-3 py-2 rounded-lg bg-[#051324] border border-cyan-500/40 text-xs text-cyan-200 flex items-center justify-center gap-2 flex-1">
+                            <i class="fa-solid fa-id-badge text-cyan-300"></i>
+                            <span>${myProfile.signedIn ? 'Vincula tu Gamertag al activar el Tribunal' : 'Se detectará tu cuenta Google/Discord al activar'}</span>
+                       </div>`;
+
                 body.innerHTML = `
                     ${verdictHtml}
                     <div class="p-4 rounded-xl bg-[#041122] border border-amber-400/40 text-center space-y-3">
                         <p class="text-xs sm:text-sm text-slate-200 leading-relaxed">
-                            Cualquier jugador puede iniciar el Tribunal <strong>máximo 1 vez al día</strong>. Dura <strong>4 minutos</strong> y requiere mínimo <strong>8 votos desde redes diferentes</strong> (sin trampa de varios celulares en el mismo Wi-Fi).
+                            Cualquier jugador registrado puede iniciar el Tribunal <strong>máximo 1 vez al día</strong>. Dura <strong>4 minutos</strong> y requiere mínimo <strong>8 votos desde cuentas y redes diferentes</strong>.
                         </p>
                         ${ranToday ? `
                             <div class="px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs text-amber-200 font-semibold">
                                 🔒 El Tribunal de hoy ya se realizó. Vuelvan a activarlo mañana.
                             </div>
                         ` : `
-                            <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-2 max-w-md mx-auto">
-                                <input id="tribunalInitiatorInp" type="text" placeholder="Tu Gamertag (opcional)..." class="px-3 py-2 rounded-lg bg-[#051324] border border-cyan-500/40 text-xs text-white focus:outline-none focus:border-amber-400 flex-1">
-                                <button type="button" onclick="startNewTribunalSession()" class="ek-btn min-h-[42px] px-5 py-2.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-black font-orbitron font-black text-xs uppercase shadow">
+                            <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-2 max-w-lg mx-auto">
+                                ${startIdentityHtml}
+                                <button type="button" onclick="startNewTribunalSession()" class="ek-btn min-h-[42px] px-5 py-2.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-black font-orbitron font-black text-xs uppercase shadow shrink-0">
                                     ⚡ Activar Tribunal (4 Min)
                                 </button>
                             </div>
@@ -4623,6 +4675,31 @@
             const mm = String(Math.floor(remSec / 60)).padStart(2, '0');
             const ss = String(remSec % 60).padStart(2, '0');
             const sortedRoster = [...(window.roster || [])].sort((a, b) => a.name.localeCompare(b.name));
+            const selectableTargets = sortedRoster.filter((p) => {
+                if (myTribunalVoterId && String(p.id) === String(myTribunalVoterId)) return false;
+                if (myProfile.normTarget) {
+                    const pNorm = typeof window.normalizeSpartanKey === 'function'
+                        ? window.normalizeSpartanKey(p.name)
+                        : String(p.name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+                    if (pNorm === myProfile.normTarget) return false;
+                }
+                return true;
+            });
+            const alreadyVoted = Boolean(myTribunalVoterId && votesObj[myTribunalVoterId]);
+
+            const voterIdentityCardHtml = (myProfile.signedIn && myProfile.hasGamertag)
+                ? `<div class="w-full p-2.5 rounded-lg bg-[#051324] border ${alreadyVoted ? 'border-amber-400/60' : 'border-emerald-400/60'} text-xs text-white flex items-center justify-between gap-2">
+                        <span class="font-bold truncate flex items-center gap-1.5">
+                            <i class="fa-solid fa-lock text-emerald-300"></i>
+                            ${ekEscapeHtml(myProfile.rosterPlayer ? myProfile.rosterPlayer.name : myProfile.gamertag)}
+                        </span>
+                        <span class="text-[10px] px-2 py-0.5 rounded font-orbitron font-bold shrink-0 ${alreadyVoted ? 'bg-amber-500/20 text-amber-300 border border-amber-400/50' : 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/40'}">
+                            ${alreadyVoted ? 'YA VOTÓ' : 'VERIFICADO'}
+                        </span>
+                   </div>`
+                : `<button type="button" onclick="window.HaloCommunityHub?.requireGoogleForAction?.('votar en el Tribunal Spartan', () => window.renderTribunalModalContent?.())" class="w-full p-2.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/60 text-xs text-cyan-100 font-orbitron font-bold text-center">
+                        ${myProfile.signedIn ? '🔗 Vincular mi Gamertag' : '🔑 Entrar con Google / Discord'}
+                   </button>`;
 
             body.innerHTML = `
                 <div class="space-y-4">
@@ -4631,37 +4708,34 @@
                             <span class="font-orbitron font-bold text-xs text-amber-300 block">Votos válidos: ${voteCount} / 8 redes distintas</span>
                             <span class="text-[11px] text-slate-300">Iniciado por ${ekEscapeHtml(activeTribunalSession.initiatedBy || 'Comunidad')} • Cierra en <strong>${mm}:${ss}</strong></span>
                         </div>
-                        <span class="px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/40 text-emerald-200 text-[10px] font-bold">🛡️ 1 voto por red</span>
+                        <span class="px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/40 text-emerald-200 text-[10px] font-bold">🛡️ 1 voto por cuenta y red</span>
                     </div>
 
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                         <div>
-                            <label class="block text-[10px] font-orbitron text-cyan-300 uppercase mb-1">1. Tu Perfil Spartan</label>
-                            <select onchange="myTribunalVoterId=this.value; renderTribunalModalContent();" class="w-full p-2.5 rounded-lg bg-[#051324] border border-cyan-500/40 text-xs text-white">
-                                <option value="">-- ¿Quién eres? --</option>
-                                ${sortedRoster.map(p => `<option value="${p.id}" ${myTribunalVoterId === p.id ? 'selected' : ''} ${votesObj[p.id] ? 'disabled' : ''}>${ekEscapeHtml(p.name)} ${votesObj[p.id] ? '(Ya votó 🔒)' : ''}</option>`).join('')}
-                            </select>
+                            <label class="block text-[10px] font-orbitron text-cyan-300 uppercase mb-1">1. Tu Perfil Verificado</label>
+                            ${voterIdentityCardHtml}
                         </div>
                         <div>
                             <label class="block text-[10px] font-orbitron text-emerald-300 uppercase mb-1">2. Subir +1 Punto a:</label>
-                            <select onchange="myTribunalPlusTargetId=this.value;" class="w-full p-2.5 rounded-lg bg-[#051324] border border-emerald-500/40 text-xs text-white">
+                            <select onchange="myTribunalPlusTargetId=this.value;" ${alreadyVoted ? 'disabled' : ''} class="w-full p-2.5 rounded-lg bg-[#051324] border border-emerald-500/40 text-xs text-white ${alreadyVoted ? 'opacity-50 cursor-not-allowed' : ''}">
                                 <option value="">-- Elegir Spartan (+1 PT) --</option>
-                                ${sortedRoster.filter(p => p.id !== myTribunalVoterId).map(p => `<option value="${p.id}" ${myTribunalPlusTargetId === p.id ? 'selected' : ''}>${ekEscapeHtml(p.name)} (${p.pts} PTS)</option>`).join('')}
+                                ${selectableTargets.map(p => `<option value="${p.id}" ${myTribunalPlusTargetId === p.id ? 'selected' : ''}>${ekEscapeHtml(p.name)} (${p.pts} PTS)</option>`).join('')}
                             </select>
                         </div>
                         <div>
                             <label class="block text-[10px] font-orbitron text-rose-300 uppercase mb-1">3. Bajar -1 Punto a:</label>
-                            <select onchange="myTribunalMinusTargetId=this.value;" class="w-full p-2.5 rounded-lg bg-[#051324] border border-rose-500/40 text-xs text-white">
+                            <select onchange="myTribunalMinusTargetId=this.value;" ${alreadyVoted ? 'disabled' : ''} class="w-full p-2.5 rounded-lg bg-[#051324] border border-rose-500/40 text-xs text-white ${alreadyVoted ? 'opacity-50 cursor-not-allowed' : ''}">
                                 <option value="">-- Elegir Spartan (-1 PT) --</option>
-                                ${sortedRoster.filter(p => p.id !== myTribunalVoterId).map(p => `<option value="${p.id}" ${myTribunalMinusTargetId === p.id ? 'selected' : ''}>${ekEscapeHtml(p.name)} (${p.pts} PTS)</option>`).join('')}
+                                ${selectableTargets.map(p => `<option value="${p.id}" ${myTribunalMinusTargetId === p.id ? 'selected' : ''}>${ekEscapeHtml(p.name)} (${p.pts} PTS)</option>`).join('')}
                             </select>
                         </div>
                     </div>
 
                     <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
                         <span>Si hay menos de 8 redes distintas o empate exacto, no se ajusta ningún punto.</span>
-                        <button type="button" onclick="submitMyTribunalVote()" class="ek-btn min-h-[42px] w-full sm:w-auto px-5 py-2 rounded-lg bg-amber-400 hover:bg-amber-300 text-black font-orbitron font-black text-xs">
-                            Confirmar y Sellar Mi Voto
+                        <button type="button" onclick="submitMyTribunalVote()" ${alreadyVoted ? 'disabled' : ''} class="ek-btn min-h-[42px] w-full sm:w-auto px-5 py-2 rounded-lg ${alreadyVoted ? 'bg-slate-700 text-slate-400 cursor-not-allowed' : 'bg-amber-400 hover:bg-amber-300 text-black'} font-orbitron font-black text-xs">
+                            ${alreadyVoted ? '🔒 Ya Registraste Tu Voto' : 'Confirmar y Sellar Mi Voto'}
                         </button>
                     </div>
                 </div>
