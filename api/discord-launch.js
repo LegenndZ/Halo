@@ -112,7 +112,7 @@ export default async function handler(req, res) {
         return res.status(401).json({
             ok: false,
             error: 'GOOGLE_AUTH_REQUIRED',
-            message: 'Solo jugadores registrados con Google pueden crear un Torneo HCS.'
+            message: 'Solo jugadores registrados con Google o Discord pueden crear un Torneo HCS.'
         });
     }
 

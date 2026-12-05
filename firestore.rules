@@ -1,0 +1,665 @@
+rules_version = '2';
+
+// =============================================================================
+// PROTOTIPO DE REGLAS DE SEGURIDAD FIRESTORE — HALO MATCH (halomatch-d9240)
+// =============================================================================
+// IMPORTANTE:
+//   1. Este archivo es un PROTOTIPO DE PRODUCCIÓN que reemplaza temporalmente
+//      el modo prueba con expiración (`timestamp.date(2026, 12, 7)`).
+//   2. ARQUITECTURA ACTUAL SIN CREDENCIALES EN SERVIDOR:
+//      Las rutas serverless de Vercel (`api/*.js`), el bot (`bot/parcero-bot.js`)
+//      y parte del cliente web (`scraper-service.js`, `tournament-ui.js`,
+//      `index.html`) consultan y escriben Firestore vía REST sin token OAuth /
+//      Service Account (y el SDK web usa Auth Anónimo).
+//      Por ello, las reglas permiten lectura/escritura sin `request.auth != null`
+//      ÚNICAMENTE en los paths explícitos bajo `/artifacts/halomatch-d9240/public/data/`,
+//      bloqueando todo lo demás (default deny), prohibiendo borrados (`delete: if false`)
+//      y validando estructura, tipos y límites de tamaño para mitigar DoS/corrupción.
+//   3. SOLUCIÓN FUTURA RECOMENDADA:
+//      Migrar los endpoints `api/*.js` y `bot/parcero-bot.js` a Firebase Admin SDK
+//      (Service Account) y endurecer estas reglas cerrando acceso directo a los
+//      documentos sensibles marcados como RIESGO ALTO CONOCIDO abajo.
+// =============================================================================
+
+// =============================================================================
+// Assumed Data Model
+// =============================================================================
+// Base Path: /artifacts/halomatch-d9240/public/data
+//
+// 1. Document: rosterData/mainRoster
+//    - players: list<map> (required, <= 200 items; non-empty on update if previously non-empty)
+//    - deletedKeys: list<string> (optional, <= 500 items)
+//    - updatedAt: number (optional)
+//
+// 2. Document: tribunalData/activeTribunal
+//    - id: string (required, 1..80 chars)
+//    - status: string (required, enum: 'open' | 'closed' | 'tiebreaker')
+//    - startedAt: number | null (optional)
+//    - expiresAt: number | null (optional)
+//    - closedAt: number | null (optional)
+//    - lastRunDateCO: string | null (optional, <= 20 chars)
+//    - initiatedBy: string | null (optional, <= 60 chars)
+//    - votes: map (optional, <= 300 entries)
+//    - networkHashes: map (optional, <= 300 entries)
+//    - verdict: map | null (optional, <= 30 fields)
+//    - updatedAt: number (optional)
+//
+// 3. Document: trackerCache/profiles
+//    - profiles: map (required, <= 500 entries)
+//    - updatedAt: number (optional)
+//
+// 4. Document: hallOfFameData/mainBoard
+//    - entries: list<map> (required, <= 300 items)
+//    - updatedAt: number (optional)
+//
+// 5. Document: communityHubData/userProfiles  [RIESGO ALTO CONOCIDO - PII / Ley 1581]
+//    - profiles: map (required, <= 2000 entries)
+//    - gamertagIndex: map (optional, <= 2000 entries)
+//    - updatedAt: number (optional)
+//
+// 6. Document: communityHubData/tonightLobby
+//    - dateKey: string (required, 8..20 chars)
+//    - targetTime: string (optional, <= 30 chars)
+//    - maxSlots: number (optional, 1..32)
+//    - players: list<map> (required, <= 32 items)
+//    - fullNotified: bool (optional)
+//    - updatedAt: number (optional)
+//
+// 7. Document: communityHubData/seasonStats
+//    - monthKey: string (required, 4..16 chars)
+//    - players: map (optional, <= 500 entries)
+//    - matches: list<map> (optional, <= 250 items)
+//    - monthlyArchive: map (optional, <= 120 entries)
+//    - updatedAt: number (optional)
+//
+// 8. Document: communityHubData/clips
+//    - clips: list<map> (required, <= 120 items)
+//    - updatedAt: number (optional)
+//
+// 9. Document: communityHubData/generatedMatches
+//    - matches: list<map> (required, <= 150 items)
+//    - updatedAt: number (optional)
+//
+// 10. Document: communityHubData/tournamentMvps
+//     - byTournament: map (required, <= 300 entries)
+//     - updatedAt: number (optional)
+//
+// 11. Document: tournamentMeta/cancelledTournaments
+//     - cancelledIds: list<string> (required, <= 200 items)
+//     - cancelledAt: map (optional, <= 1000 entries)
+//     - updatedAt: number (optional)
+//
+// 12. Document: tournamentMeta/parceroSessions  [RIESGO ALTO CONOCIDO]
+//     - userGamertags: map (optional if legacy `sessions` exists, <= 2000 entries)
+//     - sessions: map (optional legacy fallback, <= 2000 entries)
+//     - processedMsgIds: list<string> (optional, <= 200 items)
+//     - updatedAt: number (optional)
+//
+// 13. Document: tournamentMeta/bracketTempAuth  [RIESGO ALTO CONOCIDO]
+//     - codeHash: string (required, 32..128 chars, SHA-256 hex)
+//     - createdAt: number (required, > 0)
+//     - expiresAt: number (required, >= createdAt)
+//     - windowHours: number (optional, 1..48)
+//
+// 14. Document: tournamentMeta/promoConfig
+//     - mode: string (required, enum: 'auto' | 'force_on' | 'force_off')
+//     - startAt: number (required, >= 0)
+//     - durationDays: number (required, 1..365)
+//     - updatedAt: number (optional)
+//
+// 15. Collection: tournaments/{trnId}
+//     - id: string (required unless legacy payloadJson, 2..64 chars)
+//     - name: string (required unless legacy payloadJson, 1..150 chars)
+//     - format: string (optional, <= 20 chars)
+//     - bestOf: number (optional, 1..15)
+//     - elimination: string (optional, <= 24 chars)
+//     - status: string | null (optional, <= 32 chars)
+//     - teams: list (optional, <= 32 items)
+//     - bracket: map (optional, <= 20 fields)
+//     - matches: list (optional, <= 100 items)
+//     - winners: list (optional, <= 20 items)
+//     - phaseMaps: map | null (optional, <= 20 entries)
+//     - phaseBannerImages: list (optional, <= 10 items)
+//     - sessions: map (optional, <= 200 entries)
+//     - gamertagSessions: map (optional, <= 200 entries)
+//     - discordPin: map | null (optional, <= 10 fields)
+//     - createdBy: string | null (optional, <= 64 chars)
+//     - championTeamId: string | null (optional, <= 64 chars)
+//     - createdAt: number (optional)
+//     - updatedAt: number (optional)
+//     - payloadJson: string (optional legacy wrapper, <= 300000 chars)
+//
+// 16. Collection: tournamentWinners/{winnerId}
+//     - entries: list (optional legacy wrapper, <= 200 items)
+//     - tournamentId: string (optional, <= 64 chars)
+//     - tournamentName: string (optional, <= 150 chars)
+//     - format: string (optional, <= 20 chars)
+//     - date: string (optional, <= 32 chars)
+//     - dateLabel: string (optional, <= 40 chars)
+//     - teamId: string (optional, <= 64 chars)
+//     - teamName: string (optional, <= 100 chars)
+//     - winnerTeamName: string (optional, <= 100 chars)
+//     - colorHex: string (optional, <= 24 chars)
+//     - svgPath: string (optional, <= 1000 chars)
+//     - position: number | string (optional)
+//     - finishedAt: number (optional)
+//     - players: list (optional, <= 20 items)
+//     - winnerPlayers: list (optional, <= 20 items)
+// =============================================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // =========================================================================
+    // Helper Functions
+    // =========================================================================
+
+    // Check if the user is authenticated (Firebase Auth)
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if user owns the resource (for user-owned documents)
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Check if user is owner based on document's uid field
+    function isDocOwner() {
+      return isAuthenticated() && request.auth.uid == resource.data.uid;
+    }
+
+    // Verify UID hasn't been tampered with on create
+    function uidUnchanged() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == request.auth.uid;
+    }
+
+    // Ensure uid field is not modified on update
+    function uidNotModified() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == resource.data.uid;
+    }
+
+    // Explicit opt-in gate for legacy unauthenticated REST / Anonymous SDK paths.
+    // Necessary because Vercel serverless routes (`api/*.js`), `bot/parcero-bot.js`,
+    // and client REST fallbacks currently operate without Service Account tokens.
+    function hasPublicRestClientAccess() {
+      return true;
+    }
+
+    // Validate required fields exist
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    // Validate string length on a field of request.resource.data
+    function validStringLength(field, minLen, maxLen) {
+      return request.resource.data[field] is string &&
+        request.resource.data[field].size() >= minLen &&
+        request.resource.data[field].size() <= maxLen;
+    }
+
+    // Validate string length on an arbitrary string value
+    function isBoundedString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    // Validate URL format (must start with https:// or http://)
+    function isValidUrl(url) {
+      return url is string &&
+        (url.matches("^https://.*") || url.matches("^http://.*"));
+    }
+
+    // Validate email format
+    function isValidEmail(email) {
+      return email is string &&
+        email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    // Validate ISO 8601 date string format (YYYY-MM-DDTHH:MM:SS)
+    function isValidDateString(dateStr) {
+      return dateStr is string &&
+        dateStr.matches("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}.*Z?$");
+    }
+
+    // Validate that a field is a positive number
+    function isPositive(field) {
+      return request.resource.data[field] is number && request.resource.data[field] > 0;
+    }
+
+    // Validate that a list is a list and enforces size limits
+    function isValidList(listVal, maxSize) {
+      return listVal is list && listVal.size() <= maxSize;
+    }
+
+    // Validate optional string field (if present, must be string within bounds)
+    function isValidOptionalString(field, minLen, maxLen) {
+      return !(field in request.resource.data) ||
+        (request.resource.data[field] is string &&
+         request.resource.data[field].size() >= minLen &&
+         request.resource.data[field].size() <= maxLen);
+    }
+
+    // Validate optional nullable string field
+    function isValidOptionalNullableString(data, field, minLen, maxLen) {
+      return !(field in data) || data[field] == null ||
+        (data[field] is string && data[field].size() >= minLen && data[field].size() <= maxLen);
+    }
+
+    // Validate optional number field
+    function isValidOptionalNumber(data, field) {
+      return !(field in data) || data[field] is number;
+    }
+
+    // Validate optional nullable number field
+    function isValidOptionalNullableNumber(data, field) {
+      return !(field in data) || data[field] == null || data[field] is number;
+    }
+
+    // Validate optional boolean field
+    function isValidOptionalBool(data, field) {
+      return !(field in data) || data[field] is bool;
+    }
+
+    // Validate optional bounded list field
+    function isValidOptionalList(data, field, maxSize) {
+      return !(field in data) || (data[field] is list && data[field].size() <= maxSize);
+    }
+
+    // Validate optional bounded map field
+    function isValidOptionalMap(data, field, maxSize) {
+      return !(field in data) || (data[field] is map && data[field].size() <= maxSize);
+    }
+
+    // Validate optional nullable bounded map field
+    function isValidOptionalNullableMap(data, field, maxSize) {
+      return !(field in data) || data[field] == null || (data[field] is map && data[field].size() <= maxSize);
+    }
+
+    // Validate that a map contains only allowed keys
+    function isValidMap(mapData, allowedKeys) {
+      return mapData is map && mapData.keys().hasOnly(allowedKeys);
+    }
+
+    // Validate that the document contains only the allowed fields
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // Validate that immutable fields haven't changed on update
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    // Validate that a timestamp is recent (within the last 5 minutes)
+    function isRecent(time) {
+      return time is timestamp &&
+        time > request.time - duration.value(5, 'm') &&
+        time <= request.time;
+    }
+
+    // =========================================================================
+    // Domain Validators (Used in BOTH create and update)
+    // =========================================================================
+
+    function isValidRosterDoc(data) {
+      return data is map &&
+        data.size() <= 20 &&
+        hasRequiredFields(['players']) &&
+        isValidList(data.players, 200) &&
+        isValidOptionalList(data, 'deletedKeys', 500) &&
+        isValidOptionalNumber(data, 'updatedAt');
+    }
+
+    // Anti-wipe guard on roster updates: if previous roster had players, forbid saving []
+    function preservesNonEmptyRoster() {
+      return !('players' in resource.data) ||
+        !(resource.data.players is list) ||
+        resource.data.players.size() == 0 ||
+        request.resource.data.players.size() >= 1;
+    }
+
+    function isValidTribunalDoc(data) {
+      return data is map &&
+        data.size() <= 25 &&
+        hasRequiredFields(['id', 'status']) &&
+        isBoundedString(data.id, 1, 80) &&
+        data.status is string &&
+        data.status in ['open', 'closed', 'tiebreaker'] &&
+        isValidOptionalNullableNumber(data, 'startedAt') &&
+        isValidOptionalNullableNumber(data, 'expiresAt') &&
+        isValidOptionalNullableNumber(data, 'closedAt') &&
+        isValidOptionalNullableString(data, 'lastRunDateCO', 0, 20) &&
+        isValidOptionalNullableString(data, 'initiatedBy', 0, 60) &&
+        isValidOptionalMap(data, 'votes', 300) &&
+        isValidOptionalMap(data, 'networkHashes', 300) &&
+        isValidOptionalNullableMap(data, 'verdict', 30) &&
+        isValidOptionalNumber(data, 'updatedAt');
+    }
+
+    function isValidTrackerCacheDoc(data) {
+      return data is map &&
+        data.size() <= 10 &&
+        hasRequiredFields(['profiles']) &&
+        data.profiles is map &&
+        data.profiles.size() <= 500 &&
+        isValidOptionalNumber(data, 'updatedAt');
+    }
+
+    function isValidHallOfFameDoc(data) {
+      return data is map &&
+        data.size() <= 10 &&
+        hasRequiredFields(['entries']) &&
+        isValidList(data.entries, 300) &&
+        isValidOptionalNumber(data, 'updatedAt');
+    }
+
+    function isValidUserProfilesDoc(data) {
+      return data is map &&
+        data.size() <= 10 &&
+        hasRequiredFields(['profiles']) &&
+        data.profiles is map &&
+        data.profiles.size() <= 2000 &&
+        isValidOptionalMap(data, 'gamertagIndex', 2000) &&
+        isValidOptionalNumber(data, 'updatedAt');
+    }
+
+    function isValidTonightLobbyDoc(data) {
+      return data is map &&
+        data.size() <= 12 &&
+        hasRequiredFields(['dateKey', 'players']) &&
+        isBoundedString(data.dateKey, 8, 20) &&
+        isValidOptionalNullableString(data, 'targetTime', 0, 30) &&
+        (!('maxSlots' in data) || (data.maxSlots is number && data.maxSlots >= 1 && data.maxSlots <= 32)) &&
+        isValidList(data.players, 32) &&
+        isValidOptionalBool(data, 'fullNotified') &&
+        isValidOptionalNumber(data, 'updatedAt');
+    }
+
+    function isValidSeasonStatsDoc(data) {
+      return data is map &&
+        data.size() <= 12 &&
+        hasRequiredFields(['monthKey']) &&
+        isBoundedString(data.monthKey, 4, 16) &&
+        isValidOptionalMap(data, 'players', 500) &&
+        isValidOptionalList(data, 'matches', 250) &&
+        isValidOptionalMap(data, 'monthlyArchive', 120) &&
+        isValidOptionalNumber(data, 'updatedAt');
+    }
+
+    function isValidClipsDoc(data) {
+      return data is map &&
+        data.size() <= 10 &&
+        hasRequiredFields(['clips']) &&
+        isValidList(data.clips, 120) &&
+        isValidOptionalNumber(data, 'updatedAt');
+    }
+
+    function isValidGeneratedMatchesDoc(data) {
+      return data is map &&
+        data.size() <= 10 &&
+        hasRequiredFields(['matches']) &&
+        isValidList(data.matches, 150) &&
+        isValidOptionalNumber(data, 'updatedAt');
+    }
+
+    function isValidTournamentMvpsDoc(data) {
+      return data is map &&
+        data.size() <= 10 &&
+        hasRequiredFields(['byTournament']) &&
+        data.byTournament is map &&
+        data.byTournament.size() <= 300 &&
+        isValidOptionalNumber(data, 'updatedAt');
+    }
+
+    function isValidCancelledTournamentsDoc(data) {
+      return data is map &&
+        data.size() <= 10 &&
+        hasRequiredFields(['cancelledIds']) &&
+        isValidList(data.cancelledIds, 200) &&
+        isValidOptionalMap(data, 'cancelledAt', 1000) &&
+        isValidOptionalNumber(data, 'updatedAt');
+    }
+
+    function isValidParceroSessionsDoc(data) {
+      return data is map &&
+        data.size() <= 10 &&
+        (('userGamertags' in data) || ('sessions' in data)) &&
+        isValidOptionalMap(data, 'userGamertags', 2000) &&
+        isValidOptionalMap(data, 'sessions', 2000) &&
+        isValidOptionalList(data, 'processedMsgIds', 200) &&
+        isValidOptionalNumber(data, 'updatedAt');
+    }
+
+    function isValidBracketTempAuthDoc(data) {
+      return data is map &&
+        data.size() <= 10 &&
+        hasRequiredFields(['codeHash', 'createdAt', 'expiresAt']) &&
+        isBoundedString(data.codeHash, 32, 128) &&
+        data.createdAt is number &&
+        data.createdAt > 0 &&
+        data.expiresAt is number &&
+        data.expiresAt >= data.createdAt &&
+        (!('windowHours' in data) || (data.windowHours is number && data.windowHours >= 1 && data.windowHours <= 48));
+    }
+
+    function isValidPromoConfigDoc(data) {
+      return data is map &&
+        data.size() <= 10 &&
+        hasRequiredFields(['mode', 'startAt', 'durationDays']) &&
+        data.mode is string &&
+        data.mode in ['auto', 'force_on', 'force_off'] &&
+        data.startAt is number &&
+        data.startAt >= 0 &&
+        data.durationDays is number &&
+        data.durationDays >= 1 &&
+        data.durationDays <= 365 &&
+        isValidOptionalNumber(data, 'updatedAt');
+    }
+
+    function isValidTournamentDoc(data, trnId) {
+      return isBoundedString(trnId, 2, 64) &&
+        data is map &&
+        data.size() <= 35 &&
+        (
+          (('payloadJson' in data) && isBoundedString(data.payloadJson, 2, 300000)) ||
+          (hasRequiredFields(['id', 'name']) &&
+           isBoundedString(data.id, 2, 64) &&
+           isBoundedString(data.name, 1, 150))
+        ) &&
+        isValidOptionalNullableString(data, 'format', 0, 20) &&
+        (!('bestOf' in data) || (data.bestOf is number && data.bestOf >= 1 && data.bestOf <= 15)) &&
+        isValidOptionalNullableString(data, 'elimination', 0, 24) &&
+        isValidOptionalNullableString(data, 'status', 0, 32) &&
+        isValidOptionalList(data, 'teams', 32) &&
+        isValidOptionalNullableMap(data, 'bracket', 20) &&
+        isValidOptionalList(data, 'matches', 100) &&
+        isValidOptionalList(data, 'winners', 20) &&
+        isValidOptionalNullableMap(data, 'phaseMaps', 20) &&
+        isValidOptionalList(data, 'phaseBannerImages', 10) &&
+        isValidOptionalNullableMap(data, 'sessions', 200) &&
+        isValidOptionalNullableMap(data, 'gamertagSessions', 200) &&
+        isValidOptionalNullableMap(data, 'discordPin', 10) &&
+        isValidOptionalNullableString(data, 'createdBy', 0, 64) &&
+        isValidOptionalNullableString(data, 'championTeamId', 0, 64) &&
+        isValidOptionalNullableNumber(data, 'createdAt') &&
+        isValidOptionalNullableNumber(data, 'updatedAt');
+    }
+
+    function isValidWinnerDoc(data, winnerId) {
+      return isBoundedString(winnerId, 1, 80) &&
+        data is map &&
+        data.size() <= 20 &&
+        (('entries' in data) || ('tournamentId' in data) || ('teamName' in data) || ('winnerTeamName' in data)) &&
+        isValidOptionalList(data, 'entries', 200) &&
+        isValidOptionalNullableString(data, 'tournamentId', 0, 64) &&
+        isValidOptionalNullableString(data, 'tournamentName', 0, 150) &&
+        isValidOptionalNullableString(data, 'format', 0, 20) &&
+        isValidOptionalNullableString(data, 'date', 0, 32) &&
+        isValidOptionalNullableString(data, 'dateLabel', 0, 40) &&
+        isValidOptionalNullableString(data, 'teamId', 0, 64) &&
+        isValidOptionalNullableString(data, 'teamName', 0, 100) &&
+        isValidOptionalNullableString(data, 'winnerTeamName', 0, 100) &&
+        isValidOptionalNullableString(data, 'colorHex', 0, 24) &&
+        isValidOptionalNullableString(data, 'svgPath', 0, 1000) &&
+        (!('position' in data) || data.position == null || data.position is number || isBoundedString(data.position, 0, 10)) &&
+        isValidOptionalNullableNumber(data, 'finishedAt') &&
+        isValidOptionalList(data, 'players', 20) &&
+        isValidOptionalList(data, 'winnerPlayers', 20);
+    }
+
+    // =========================================================================
+    // Explicit Rules Scope: /artifacts/halomatch-d9240/public/data/...
+    // =========================================================================
+
+    match /artifacts/halomatch-d9240/public/data {
+
+      // 1. Roster Oficial (lectura/escritura por cliente web y api/tribunal.js)
+      match /rosterData/mainRoster {
+        allow read: if hasPublicRestClientAccess();
+        allow create: if hasPublicRestClientAccess() && isValidRosterDoc(request.resource.data);
+        allow update: if hasPublicRestClientAccess() && isValidRosterDoc(request.resource.data) && preservesNonEmptyRoster();
+        allow delete: if false;
+      }
+
+      // 2. Tribunal Comunitario ONI
+      match /tribunalData/activeTribunal {
+        allow read: if hasPublicRestClientAccess();
+        allow create: if hasPublicRestClientAccess() && isValidTribunalDoc(request.resource.data);
+        allow update: if hasPublicRestClientAccess() && isValidTribunalDoc(request.resource.data);
+        allow delete: if false;
+      }
+
+      // 3. Caché L2 de Perfiles Tracker
+      match /trackerCache/profiles {
+        allow read: if hasPublicRestClientAccess();
+        allow create: if hasPublicRestClientAccess() && isValidTrackerCacheDoc(request.resource.data);
+        allow update: if hasPublicRestClientAccess() && isValidTrackerCacheDoc(request.resource.data);
+        allow delete: if false;
+      }
+
+      // 4. Salón de la Fama Comunitario
+      match /hallOfFameData/mainBoard {
+        allow read: if hasPublicRestClientAccess();
+        allow create: if hasPublicRestClientAccess() && isValidHallOfFameDoc(request.resource.data);
+        allow update: if hasPublicRestClientAccess() && isValidHallOfFameDoc(request.resource.data);
+        allow delete: if false;
+      }
+
+      // 5. Hub Comunitario (documentos individuales permitidos explícitamente)
+      // RIESGO ALTO CONOCIDO (Ley 1581 / Datos Personales):
+      // `communityHubData/userProfiles` contiene datos de perfil (uid, nombre, avatar,
+      // gamertag, registro de aceptación Ley 1581). Solo lo leen/escriben funciones
+      // serverless de Vercel (`api/auth-google.js`, `api/community-hub.js`,
+      // `api/discord-launch.js`, `api/tribunal.js`), pero como esas APIs usan REST
+      // sin Service Account, cerrarlo aquí rompería login y vinculación de Gamertag.
+      // Solución futura: autenticar Vercel con Service Account (Admin SDK) y poner `if false`.
+      match /communityHubData/userProfiles {
+        allow read: if hasPublicRestClientAccess();
+        allow create: if hasPublicRestClientAccess() && isValidUserProfilesDoc(request.resource.data);
+        allow update: if hasPublicRestClientAccess() && isValidUserProfilesDoc(request.resource.data);
+        allow delete: if false;
+      }
+
+      match /communityHubData/tonightLobby {
+        allow read: if hasPublicRestClientAccess();
+        allow create: if hasPublicRestClientAccess() && isValidTonightLobbyDoc(request.resource.data);
+        allow update: if hasPublicRestClientAccess() && isValidTonightLobbyDoc(request.resource.data);
+        allow delete: if false;
+      }
+
+      match /communityHubData/seasonStats {
+        allow read: if hasPublicRestClientAccess();
+        allow create: if hasPublicRestClientAccess() && isValidSeasonStatsDoc(request.resource.data);
+        allow update: if hasPublicRestClientAccess() && isValidSeasonStatsDoc(request.resource.data);
+        allow delete: if false;
+      }
+
+      match /communityHubData/clips {
+        allow read: if hasPublicRestClientAccess();
+        allow create: if hasPublicRestClientAccess() && isValidClipsDoc(request.resource.data);
+        allow update: if hasPublicRestClientAccess() && isValidClipsDoc(request.resource.data);
+        allow delete: if false;
+      }
+
+      match /communityHubData/generatedMatches {
+        allow read: if hasPublicRestClientAccess();
+        allow create: if hasPublicRestClientAccess() && isValidGeneratedMatchesDoc(request.resource.data);
+        allow update: if hasPublicRestClientAccess() && isValidGeneratedMatchesDoc(request.resource.data);
+        allow delete: if false;
+      }
+
+      match /communityHubData/tournamentMvps {
+        allow read: if hasPublicRestClientAccess();
+        allow create: if hasPublicRestClientAccess() && isValidTournamentMvpsDoc(request.resource.data);
+        allow update: if hasPublicRestClientAccess() && isValidTournamentMvpsDoc(request.resource.data);
+        allow delete: if false;
+      }
+
+      // 6. Metadatos de Torneos y Bot Parcero
+      match /tournamentMeta/cancelledTournaments {
+        allow read: if hasPublicRestClientAccess();
+        allow create: if hasPublicRestClientAccess() && isValidCancelledTournamentsDoc(request.resource.data);
+        allow update: if hasPublicRestClientAccess() && isValidCancelledTournamentsDoc(request.resource.data);
+        allow delete: if false;
+      }
+
+      // RIESGO ALTO CONOCIDO:
+      // `tournamentMeta/parceroSessions` guarda la relación Discord userId <-> Gamertag.
+      // Solo lo usan `api/discord-interactions.js`, `api/parcero-sync.js` y `bot/parcero-bot.js`
+      // vía REST sin credenciales. Solución futura: Service Account en Vercel y en el bot.
+      match /tournamentMeta/parceroSessions {
+        allow read: if hasPublicRestClientAccess();
+        allow create: if hasPublicRestClientAccess() && isValidParceroSessionsDoc(request.resource.data);
+        allow update: if hasPublicRestClientAccess() && isValidParceroSessionsDoc(request.resource.data);
+        allow delete: if false;
+      }
+
+      // RIESGO ALTO CONOCIDO:
+      // `tournamentMeta/bracketTempAuth` guarda el hash SHA-256 de la clave temporal
+      // de operador de bracket (6h). Solo lo leen/escriben `api/tournament-admin.js` y
+      // `api/rotate-bracket-code.js` vía REST sin token. Sin Service Account no se puede
+      // bloquear; un atacante podría leer el hash o sobrescribirlo (DoS al login temporal).
+      // Solución futura: Service Account en Vercel y poner `if false` para clientes.
+      match /tournamentMeta/bracketTempAuth {
+        allow read: if hasPublicRestClientAccess();
+        allow create: if hasPublicRestClientAccess() && isValidBracketTempAuthDoc(request.resource.data);
+        allow update: if hasPublicRestClientAccess() && isValidBracketTempAuthDoc(request.resource.data);
+        allow delete: if false;
+      }
+
+      match /tournamentMeta/promoConfig {
+        allow read: if hasPublicRestClientAccess();
+        allow create: if hasPublicRestClientAccess() && isValidPromoConfigDoc(request.resource.data);
+        allow update: if hasPublicRestClientAccess() && isValidPromoConfigDoc(request.resource.data);
+        allow delete: if false;
+      }
+
+      // 7. Torneos HCS (colección: lectura individual, listado REST, onSnapshot y setDoc/PATCH)
+      // Excepción única de borrado: `api/tournament-cancel.js` borra el torneo por REST al
+      // cancelarlo (función real de la app). Es la ÚNICA ruta donde se permite delete.
+      match /tournaments/{trnId} {
+        allow read: if hasPublicRestClientAccess();
+        allow create: if hasPublicRestClientAccess() && isValidTournamentDoc(request.resource.data, trnId);
+        allow update: if hasPublicRestClientAccess() && isValidTournamentDoc(request.resource.data, trnId);
+        allow delete: if hasPublicRestClientAccess() && isBoundedString(trnId, 2, 64);
+      }
+
+      // 8. Podio de Ganadores (colección: onSnapshot sin filtros en cliente y REST PATCH en servidor/bot)
+      match /tournamentWinners/{winnerId} {
+        allow read: if hasPublicRestClientAccess();
+        allow create: if hasPublicRestClientAccess() && isValidWinnerDoc(request.resource.data, winnerId);
+        allow update: if hasPublicRestClientAccess() && isValidWinnerDoc(request.resource.data, winnerId);
+        allow delete: if false;
+      }
+    }
+
+    // =========================================================================
+    // Default Deny (Cualquier otra ruta, colección o subcolección queda bloqueada)
+    // =========================================================================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -2,6 +2,7 @@
     'use strict';
 
     const LOCAL_BOT_BASE = 'http://localhost:3001';
+    const IS_LOCAL_HOST = /^(localhost|127\.0\.0\.1)$/i.test(window.location.hostname);
     const TOURNAMENTS_COL = 'artifacts/halomatch-d9240/public/data/tournaments';
     const WINNERS_COL = 'artifacts/halomatch-d9240/public/data/tournamentWinners';
 
@@ -173,7 +174,7 @@
         const restBase = window.FIRESTORE_REST_BASE;
         if (restBase) {
             try {
-                const res = await fetch(`${restBase}/tournaments/${encodeURIComponent(cleanObj.id)}`, {
+                const res = await fetch(`${restBase}/${TOURNAMENTS_COL}/${encodeURIComponent(cleanObj.id)}`, {
                     method: 'PATCH',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ fields: toFirestoreValue(cleanObj).mapValue.fields })
@@ -199,7 +200,7 @@
         }
         if (autoSealed.length > 0 && opts.persistIfAutoSealed !== false && !state.reconcilingSave) {
             state.reconcilingSave = true;
-            Promise.resolve(saveTournamentToCloud(tournament)).finally(() => {
+            Promise.resolve(saveTournamentToFirestore(tournament)).finally(() => {
                 state.reconcilingSave = false;
             });
         }
@@ -224,7 +225,7 @@
             const restBase = window.FIRESTORE_REST_BASE;
             if (restBase) {
                 try {
-                    const res = await fetch(`${restBase}/tournaments/${encodeURIComponent(id)}?t=${Date.now()}`, { cache: 'no-store' });
+                    const res = await fetch(`${restBase}/${TOURNAMENTS_COL}/${encodeURIComponent(id)}?t=${Date.now()}`, { cache: 'no-store' });
                     if (res.ok) {
                         const docJson = await res.json();
                         if (docJson && docJson.fields) loaded = fromFirestoreValue({ mapValue: { fields: docJson.fields } });
@@ -233,7 +234,7 @@
             }
         }
 
-        if (!loaded) {
+        if (!loaded && IS_LOCAL_HOST) {
             try {
                 const res = await fetch(`${LOCAL_BOT_BASE}/api/tournament/${encodeURIComponent(id)}?t=${Date.now()}`, { cache: 'no-store' });
                 if (res.ok) {
@@ -292,7 +293,7 @@
         const restBase = window.FIRESTORE_REST_BASE;
         if (restBase) {
             try {
-                const res = await fetch(`${restBase}/tournamentWinners?t=${Date.now()}`, { cache: 'no-store' });
+                const res = await fetch(`${restBase}/${WINNERS_COL}?t=${Date.now()}`, { cache: 'no-store' });
                 if (res.ok) {
                     const json = await res.json();
                     const list = [];
@@ -317,7 +318,7 @@
         }
         const overlay = document.createElement('div');
         overlay.id = 'tournamentModuleOverlay';
-        overlay.className = 'fixed inset-0 z-50 hidden overflow-y-auto bg-[#0b0c0e] text-slate-100 pb-12';
+        overlay.className = 'fixed inset-0 z-[90] hidden overflow-y-auto bg-[#0b0c0e] text-slate-100 pb-12';
         overlay.innerHTML = `
             <header class="sticky top-0 z-50 bg-[#0d0f13]/95 backdrop-blur-md border-b border-[#c9a255]/45 px-3 sm:px-6 py-2.5 shadow-xl">
                 <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2.5">
@@ -597,7 +598,7 @@
             </main>
 
             <!-- MODAL TÁCTICO DE EQUIPO -->
-            <div id="trnTacticalModal" class="fixed inset-0 bg-black/85 backdrop-blur-sm z-[60] hidden items-center justify-center p-4">
+            <div id="trnTacticalModal" class="fixed inset-0 bg-black/85 backdrop-blur-sm z-[100] hidden items-center justify-center p-4">
                 <div class="max-w-lg w-full rounded-xl bg-[#13161b] border-2 border-[#c9a255] p-5 shadow-2xl space-y-3">
                     <div class="flex items-center justify-between border-b border-slate-700 pb-2.5">
                         <div class="flex items-center gap-2.5">
@@ -614,7 +615,7 @@
             </div>
 
             <!-- MODAL ADMIN AUTH (5 CLICS EN ESCUDO) -->
-            <div id="trnAdminAuthModal" class="fixed inset-0 bg-black/85 backdrop-blur-sm z-[60] hidden items-center justify-center p-4">
+            <div id="trnAdminAuthModal" class="fixed inset-0 bg-black/85 backdrop-blur-sm z-[100] hidden items-center justify-center p-4">
                 <div class="max-w-sm w-full rounded-xl bg-[#13161b] border border-[#c9a255] p-5 shadow-2xl space-y-3">
                     <div class="flex items-center justify-between border-b border-slate-700 pb-2">
                         <h3 class="font-orbitron font-bold text-sm text-[#facc15]">ACCESO ADMIN TORNEO</h3>
@@ -630,7 +631,7 @@
             </div>
 
             <!-- MODAL ADMIN EDICIÓN DE LLAVE -->
-            <div id="trnAdminMatchModal" class="fixed inset-0 bg-black/85 backdrop-blur-sm z-[60] hidden items-center justify-center p-4">
+            <div id="trnAdminMatchModal" class="fixed inset-0 bg-black/85 backdrop-blur-sm z-[100] hidden items-center justify-center p-4">
                 <div class="max-w-md w-full rounded-xl bg-[#13161b] border-2 border-[#c9a255] p-5 shadow-2xl space-y-3">
                     <div class="flex items-center justify-between border-b border-slate-700 pb-2">
                         <div>
@@ -670,7 +671,7 @@
             </div>
 
             <!-- MODAL CONFIRMAR CANCELACIÓN DE BRACKET -->
-            <div id="trnCancelBracketModal" class="fixed inset-0 bg-black/85 backdrop-blur-sm z-[60] hidden items-center justify-center p-4">
+            <div id="trnCancelBracketModal" class="fixed inset-0 bg-black/85 backdrop-blur-sm z-[100] hidden items-center justify-center p-4">
                 <div class="max-w-md w-full rounded-xl bg-[#13161b] border-2 border-rose-500/70 p-5 shadow-2xl space-y-3">
                     <div class="flex items-center justify-between border-b border-slate-700 pb-2">
                         <h3 class="font-orbitron font-bold text-sm text-rose-300 flex items-center gap-2">
@@ -1384,7 +1385,10 @@
 
         let sent = false;
         let lastErr = '';
-        for (const endpoint of ['/api/discord-launch', `${LOCAL_BOT_BASE}/api/discord/launch-tournament`]) {
+        const discordEndpoints = IS_LOCAL_HOST
+            ? ['/api/discord-launch', `${LOCAL_BOT_BASE}/api/discord/launch-tournament`]
+            : ['/api/discord-launch'];
+        for (const endpoint of discordEndpoints) {
             try {
                 const res = await fetch(endpoint, {
                     method: 'POST',
@@ -1695,7 +1699,10 @@
         const key = (inp?.value || '').trim();
         if (!key) return;
         let lastErrorCode = '';
-        for (const endpoint of ['/api/tournament-admin', `${LOCAL_BOT_BASE}/api/tournament/admin-verify`]) {
+        const adminEndpoints = IS_LOCAL_HOST
+            ? ['/api/tournament-admin', `${LOCAL_BOT_BASE}/api/tournament/admin-verify`]
+            : ['/api/tournament-admin'];
+        for (const endpoint of adminEndpoints) {
             try {
                 const res = await fetch(endpoint, {
                     method: 'POST',
@@ -1897,6 +1904,15 @@
         }
 
         try { window.sessionStorage?.removeItem('unsc_trn_user_exited'); } catch (e) {}
+        if (typeof window.toggleSidebar === 'function') {
+            try { window.toggleSidebar(false); } catch (e) {}
+        }
+        try { window.HaloTorneoPromo?.close?.(); } catch (e) {}
+        const introOverlay = document.getElementById('haloInfiniteIntroOverlay');
+        if (introOverlay) {
+            introOverlay.classList.add('intro-fading-out', 'hidden');
+            introOverlay.style.pointerEvents = 'none';
+        }
         ensureMounted();
         syncTournamentNavVisibility();
         const overlay = document.getElementById('tournamentModuleOverlay');
