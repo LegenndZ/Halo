@@ -2095,9 +2095,14 @@
                             <div class="text-[11px] text-slate-300">Descubre cómo funciona tu perfil, MVP, Dúo/Némesis, Torneos y Tribunal</div>
                         </div>
                     </div>
-                    <button id="howItWorksVideoBtn" type="button" onclick="toggleHowItWorksVideo()" class="ek-btn min-h-[38px] px-3 py-1.5 rounded-lg bg-[#c9a255] hover:bg-[#dfb868] text-black font-orbitron font-bold text-[11px] flex items-center gap-1.5 shrink-0">
-                        <i class="fa-solid fa-play text-[10px]"></i> <span>Ver Video</span>
-                    </button>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <button id="howItWorksVideoBtn" type="button" onclick="toggleHowItWorksVideo()" class="ek-btn min-h-[38px] px-3 py-1.5 rounded-lg bg-[#c9a255] hover:bg-[#dfb868] text-black font-orbitron font-bold text-[11px] flex items-center gap-1.5 shrink-0">
+                            <i class="fa-solid fa-play text-[10px]"></i> <span>Ver Video</span>
+                        </button>
+                        <button type="button" onclick="window.HaloTorneoPromo?.shareWhatsApp()" aria-label="Compartir tráiler por WhatsApp" title="Compartir tráiler por WhatsApp" class="ek-btn min-h-[38px] px-2.5 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/60 text-emerald-200 font-orbitron font-bold text-[11px] flex items-center gap-1.5 shrink-0">
+                            <i class="fa-brands fa-whatsapp text-sm"></i><span>WhatsApp</span>
+                        </button>
+                    </div>
                 </div>
                 <div id="howItWorksVideoWrap" class="hidden border-t border-[#c9a255]/30 bg-black aspect-video w-full">
                     <video id="howItWorksVideoEl" class="w-full h-full object-contain" controls playsinline preload="none">
@@ -5684,7 +5689,11 @@
                     <span class="px-2 py-0.5 rounded bg-cyan-500/20 border border-cyan-400/50 text-cyan-200 font-orbitron font-bold text-[10px]">PASE SPARTAN</span>
                     <span class="text-slate-200 font-semibold">Partidas &amp; MVP • Dúo / Némesis • Clips • Torneos HCS • Tribunal</span>
                 </div>
-                <div class="flex items-center gap-2 ml-auto">
+                <div class="flex flex-wrap items-center gap-2 ml-auto">
+                    <button type="button" onclick="window.HaloTorneoPromo?.shareWhatsApp()"
+                        class="px-3 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/60 text-emerald-200 font-orbitron font-bold text-xs transition shadow flex items-center gap-1.5">
+                        <i class="fa-brands fa-whatsapp text-sm"></i> Compartir
+                    </button>
                     <button type="button" onclick="window.HaloTorneoPromo?.openPaseSpartan()"
                         class="px-3.5 py-1.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/60 text-cyan-100 font-orbitron font-bold text-xs transition shadow">
                         ⭐ Activar Pase Spartan
@@ -5813,10 +5822,30 @@
                 const params = new URLSearchParams(window.location.search);
                 if (params.get('torneo')) return;
                 autoPlayedThisVisit = true;
+                if (params.get('trailer') === '1') {
+                    openPromoModal();
+                    return;
+                }
                 const cfg = await getPromoConfig();
                 if (isPromoActive(cfg)) {
                     openPromoModal();
                 }
+            }
+
+            function shareWhatsApp() {
+                const url = 'https://halomatch.vercel.app/?trailer=1';
+                const msg = [
+                    '🎮 *HALO MATCH — Pase Spartan & Torneos HCS*',
+                    'Mira el tráiler oficial y activa gratis tu Pase Spartan con Google o Discord:',
+                    '• Registra tus 4v4 / 3v3 / 2v2 y vota al MVP',
+                    '• Descubre tu Mejor Compañero y tu Némesis',
+                    '• Sube tu Clip de la Semana y apúntate al 4v4 de hoy',
+                    '• Torneos HCS con Parcero Bot y Tribunal sin trampas',
+                    '',
+                    '👉 Entra aquí y mira el tráiler:',
+                    url
+                ].join('\n');
+                window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
             }
 
             function goToTorneo() {
@@ -5843,6 +5872,7 @@
                 unmute: unmutePromo,
                 goToTorneo,
                 openPaseSpartan,
+                shareWhatsApp,
                 maybeAutoOpenAfterMenu,
                 getPromoConfig,
                 isPromoActive,
