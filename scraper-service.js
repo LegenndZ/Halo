@@ -1355,17 +1355,25 @@ function toFirestoreValue(val) {
     return { stringValue: String(val) };
 }
 
+async function restGetDocumentStrict(docPath) {
+    const resp = await fetch(`${FIRESTORE_REST_BASE}/${docPath}?t=${Date.now()}`, { cache: 'no-store' });
+    if (resp.status === 404) return { exists: false, data: null };
+    if (!resp.ok) {
+        throw new Error(`Firestore GET ${docPath} -> HTTP ${resp.status}`);
+    }
+    const json = await resp.json();
+    if (!json || !json.fields) return { exists: true, data: {} };
+    const out = {};
+    for (const k of Object.keys(json.fields)) {
+        out[k] = fromFirestoreValue(json.fields[k]);
+    }
+    return { exists: true, data: out };
+}
+
 async function restGetDocument(docPath) {
     try {
-        const resp = await fetch(`${FIRESTORE_REST_BASE}/${docPath}`, { cache: 'no-store' });
-        if (!resp.ok) return null;
-        const json = await resp.json();
-        if (!json || !json.fields) return null;
-        const out = {};
-        for (const k of Object.keys(json.fields)) {
-            out[k] = fromFirestoreValue(json.fields[k]);
-        }
-        return out;
+        const res = await restGetDocumentStrict(docPath);
+        return res.exists ? res.data : null;
     } catch (e) {
         return null;
     }
@@ -1486,8 +1494,8 @@ async function initCloudSync() {
         }
     };
 
-    // 4. Guardado Transaccional Seguro: NUNCA borra el Roster ni amputa atributos enriquecidos
-    window.saveRosterToCloud = async (explicitDeletedKey = null, explicitRestoredKey = null, singleUpsertSpartan = null) => {
+    // 4. Guardado Transaccional Seguro: NUNCA borra el Roster ni sobrescribe ante error 429/red
+    window.saveRosterToCloud = async (explicitDeletedKey = null, explicitRestoredKey = null, singleUpsertSpartan = null, options = {}) => {
         if (explicitDeletedKey && window.deletedSpartanKeys) {
             window.deletedSpartanKeys.add(explicitDeletedKey);
         }
@@ -1497,10 +1505,25 @@ async function initCloudSync() {
         if (window.persistDeletedKeysLocally) window.persistDeletedKeysLocally();
 
         try {
-            const currentCloudData = await findLiveRosterInCloud();
+            // Lectura estricta: si Firebase devuelve 429, 500 o falla la red, ABORTA sin tocar la nube
+            let currentCloudData = null;
+            for (const candidatePath of CANDIDATE_ROSTER_PATHS) {
+                const probe = await restGetDocumentStrict(candidatePath);
+                if (probe.exists && probe.data && Array.isArray(probe.data.players) && probe.data.players.length > 0) {
+                    activeRosterDocPath = candidatePath;
+                    currentCloudData = probe.data;
+                    break;
+                }
+            }
+            if (!currentCloudData) {
+                const fallbackProbe = await restGetDocumentStrict(activeRosterDocPath);
+                currentCloudData = fallbackProbe.exists ? fallbackProbe.data : null;
+            }
+
             let cloudPlayers = (currentCloudData && Array.isArray(currentCloudData.players))
                 ? window.deduplicateRosterList(currentCloudData.players)
                 : [];
+            const initialCloudCount = cloudPlayers.length;
 
             if (currentCloudData && Array.isArray(currentCloudData.deletedKeys)) {
                 currentCloudData.deletedKeys.forEach(k => {
@@ -1533,10 +1556,15 @@ async function initCloudSync() {
             }
 
             const finalPlayersToSave = window.deduplicateRosterList(cloudPlayers);
+            const allowShrink = Boolean(explicitDeletedKey || (options && options.allowShrink));
 
-            // Guardia Anti-Vaciado: Prohibido sobrescribir Firebase con una lista vacía si ya existían jugadores
-            if (finalPlayersToSave.length === 0 && currentCloudData && Array.isArray(currentCloudData.players) && currentCloudData.players.length > 0) {
+            // Guardia Anti-Borrado / Anti-Reducción: prohíbe vaciar o encoger el Roster sin borrado explícito
+            if (initialCloudCount > 0 && finalPlayersToSave.length === 0) {
                 console.warn("Guardia Anti-Borrado activada: se impidió sobrescribir el Roster con lista vacía.");
+                return;
+            }
+            if (!allowShrink && initialCloudCount > 0 && finalPlayersToSave.length < initialCloudCount) {
+                console.warn(`Guardia Anti-Reducción activada: nube=${initialCloudCount}, intento=${finalPlayersToSave.length}. Guardado cancelado.`);
                 return;
             }
 
