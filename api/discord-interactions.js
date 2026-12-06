@@ -216,10 +216,28 @@ async function saveTournamentAndWinners(tournament) {
 }
 
 async function postChannelPayload(channelId, token, payload) {
-    if (!token || !channelId) return false;
+    if (!token || !channelId) return null;
     try {
         const res = await fetch(`https://discord.com/api/v10/channels/${channelId}/messages`, {
             method: 'POST',
+            headers: {
+                'Authorization': `Bot ${token}`,
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(payload)
+        });
+        if (!res.ok) return null;
+        return await res.json().catch(() => ({ ok: true }));
+    } catch {
+        return null;
+    }
+}
+
+async function patchChannelPayload(channelId, messageId, token, payload) {
+    if (!token || !channelId || !messageId) return false;
+    try {
+        const res = await fetch(`https://discord.com/api/v10/channels/${channelId}/messages/${messageId}`, {
+            method: 'PATCH',
             headers: {
                 'Authorization': `Bot ${token}`,
                 'Content-Type': 'application/json'
@@ -230,6 +248,32 @@ async function postChannelPayload(channelId, token, payload) {
     } catch {
         return false;
     }
+}
+
+function buildMvpCardPayload(tournament) {
+    return TEngine.buildMvpDiscordCard(tournament);
+}
+
+async function maybePostGrandFinalMvpCard(tournament, channelId, botToken) {
+    if (!tournament || !botToken || !channelId) return false;
+    if (tournament.mvpVoting && tournament.mvpVoting.messageId) return false;
+    const candidates = TEngine.getGrandFinalCandidates(tournament);
+    if (candidates.length < 2) return false;
+
+    const posted = await postChannelPayload(channelId, botToken, buildMvpCardPayload(tournament));
+    if (!posted || !posted.id) return false;
+
+    tournament.mvpVoting = {
+        ...(tournament.mvpVoting || {}),
+        status: 'open',
+        channelId: posted.channel_id || channelId,
+        messageId: posted.id,
+        openedAt: (tournament.mvpVoting && tournament.mvpVoting.openedAt) || Date.now(),
+        votes: (tournament.mvpVoting && tournament.mvpVoting.votes) || {},
+        votersByGt: (tournament.mvpVoting && tournament.mvpVoting.votersByGt) || {}
+    };
+    await saveTournamentAndWinners(tournament);
+    return true;
 }
 
 function ephemeralResp(res, data) {
@@ -669,6 +713,8 @@ export default async function handler(req, res) {
                     }]
                 });
 
+                await maybePostGrandFinalMvpCard(tournament, targetChannelId, botToken);
+
                 return updateMessageResp(res, {
                     content: `✅ **${result.message}**\nEl Bracket de **${tournament.id}** se actualizó al instante.`,
                     embeds: [],
@@ -727,6 +773,9 @@ export default async function handler(req, res) {
             await saveTournamentAndWinners(tournament);
             const bracketUrl = `https://halomatch.vercel.app/?torneo=${encodeURIComponent(tournament.id)}`;
             const isConfirmed = resOp.action === 'CONFIRMED_SEALED';
+            if (isConfirmed) {
+                await maybePostGrandFinalMvpCard(tournament, targetChannelId, botToken);
+            }
 
             return updateMessageResp(res, {
                 embeds: [{
@@ -739,6 +788,41 @@ export default async function handler(req, res) {
                     timestamp: new Date().toISOString()
                 }],
                 components: []
+            });
+        }
+
+        if (actionType === 'parcero_mvp_vote') {
+            const [, trnId] = parts;
+            const gt = userGamertags[userId];
+            if (!gt) {
+                return openLinkModalResp(res, trnId || 'ACTIVE');
+            }
+
+            const candidateGamertag = String((interaction.data && Array.isArray(interaction.data.values) && interaction.data.values[0]) || '').trim();
+            const tournament = await findTournamentSmart(trnId);
+            if (!tournament) {
+                return ephemeralResp(res, { content: `⚠️ No encontré el torneo **${trnId}**.` });
+            }
+
+            const voteRes = TEngine.castGrandFinalMvpVote(tournament, {
+                authorId: userId,
+                authorGamertag: gt,
+                candidateGamertag
+            }, Date.now());
+
+            if (!voteRes.ok) {
+                return ephemeralResp(res, { content: voteRes.message });
+            }
+
+            await saveTournamentAndWinners(tournament);
+            const cardChannelId = (tournament.mvpVoting && tournament.mvpVoting.channelId) || targetChannelId;
+            const cardMessageId = (tournament.mvpVoting && tournament.mvpVoting.messageId) || (interaction.message && interaction.message.id);
+            if (cardChannelId && cardMessageId && botToken) {
+                await patchChannelPayload(cardChannelId, cardMessageId, botToken, buildMvpCardPayload(tournament));
+            }
+
+            return ephemeralResp(res, {
+                content: `✅ Voto registrado por **${voteRes.candidateGamertag}** (${voteRes.candidateTeamName}).\n👑 Líder actual: **${voteRes.topMvp ? voteRes.topMvp.gamertag : voteRes.candidateGamertag}** (${voteRes.topMvp ? voteRes.topMvp.count : 1} ${voteRes.topMvp && voteRes.topMvp.count === 1 ? 'voto' : 'votos'}).`
             });
         }
     }

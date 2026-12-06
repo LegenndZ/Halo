@@ -137,7 +137,7 @@ async function findTournamentSmart(trnIdRaw) {
 }
 
 async function postChannelMessage(channelId, token, payload) {
-    if (!token || !channelId) return false;
+    if (!token || !channelId) return null;
     const bodyObj = (typeof payload === 'string') ? { content: payload } : payload;
     try {
         const res = await fetch(`https://discord.com/api/v10/channels/${channelId}/messages`, {
@@ -148,10 +148,37 @@ async function postChannelMessage(channelId, token, payload) {
             },
             body: JSON.stringify(bodyObj)
         });
-        return res.ok;
+        if (!res.ok) return null;
+        return await res.json().catch(() => ({ ok: true }));
     } catch {
-        return false;
+        return null;
     }
+}
+
+function buildMvpCardPayload(tournament) {
+    return TEngine.buildMvpDiscordCard(tournament);
+}
+
+async function maybePostGrandFinalMvpCard(tournament, channelId, botToken) {
+    if (!tournament || !botToken || !channelId) return false;
+    if (String(tournament.status || '').toUpperCase() === 'CANCELLED') return false;
+    if (tournament.mvpVoting && tournament.mvpVoting.messageId) return false;
+    const candidates = TEngine.getGrandFinalCandidates(tournament);
+    if (candidates.length < 2) return false;
+
+    const posted = await postChannelMessage(channelId, botToken, buildMvpCardPayload(tournament));
+    if (!posted || !posted.id) return false;
+
+    tournament.mvpVoting = {
+        ...(tournament.mvpVoting || {}),
+        status: 'open',
+        channelId: posted.channel_id || channelId,
+        messageId: posted.id,
+        openedAt: (tournament.mvpVoting && tournament.mvpVoting.openedAt) || Date.now(),
+        votes: (tournament.mvpVoting && tournament.mvpVoting.votes) || {},
+        votersByGt: (tournament.mvpVoting && tournament.mvpVoting.votersByGt) || {}
+    };
+    return true;
 }
 
 const GREETING_RE = /^\s*(hola|buenas|que\s+m[aá]s|oe)\b/i;
@@ -284,6 +311,7 @@ export default async function handler(req, res) {
                 }, Date.now());
 
                 if (result.ok) {
+                    await maybePostGrandFinalMvpCard(tournament, channelId, botToken);
                     await firestorePatchDoc(`tournaments/${encodeURIComponent(trnId)}`, tournament);
                     await syncWinnersToFirestore(tournament);
                     updatedTournamentIds.add(trnId);
@@ -330,6 +358,10 @@ export default async function handler(req, res) {
                 delete trn.discordPin;
                 dirty = true;
                 unpinnedTotal++;
+            }
+
+            if (await maybePostGrandFinalMvpCard(trn, channelId, botToken)) {
+                dirty = true;
             }
 
             if (dirty) {

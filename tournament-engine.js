@@ -702,7 +702,8 @@
                 if (!Array.isArray(tournament.winners)) tournament.winners = [];
                 const alreadyRecorded = tournament.winners.some((w) => w.tournamentId === tournament.id);
                 if (!alreadyRecorded) {
-                    tournament.winners.unshift({
+                    const topMvp = tournament.mvpVoting && tournament.mvpVoting.topMvp ? tournament.mvpVoting.topMvp : null;
+                    const winnerEntry = {
                         tournamentId: tournament.id,
                         tournamentName: tournament.name,
                         format: tournament.format,
@@ -711,7 +712,12 @@
                         teamName: champTeam.name,
                         colorHex: champTeam.hex,
                         players: champTeam.players.map((p) => p.name || p.gamertag)
-                    });
+                    };
+                    if (topMvp && topMvp.gamertag) {
+                        winnerEntry.mvpGamertag = topMvp.gamertag;
+                        winnerEntry.mvpVotes = Number(topMvp.count) || 0;
+                    }
+                    tournament.winners.unshift(winnerEntry);
                 }
                 tournament.championTeamId = champTeam.id;
             }
@@ -1108,6 +1114,255 @@
         return { ok: true, action: 'SLOTS_UPDATED', match: matchObj };
     }
 
+    function findGrandFinalMatch(tournament) {
+        if (!tournament || !Array.isArray(tournament.matches) || !tournament.matches.length) return null;
+        const gf = tournament.matches.find((m) => m.bracket === 'GRAND_FINAL');
+        if (gf) return gf;
+        return tournament.matches.find((m) => m.bracket === 'WINNERS' && !m.nextMatchId) || null;
+    }
+
+    function getGrandFinalCandidates(tournament) {
+        const gf = findGrandFinalMatch(tournament);
+        if (!gf || !gf.teamAId || !gf.teamBId || gf.teamAId === 'BYE' || gf.teamBId === 'BYE') {
+            return [];
+        }
+        const teams = Array.isArray(tournament.teams) ? tournament.teams : [];
+        const teamA = teams.find((t) => t.id === gf.teamAId);
+        const teamB = teams.find((t) => t.id === gf.teamBId);
+        if (!teamA || !teamB) return [];
+
+        const candidates = [];
+        const seen = new Set();
+        for (const team of [teamA, teamB]) {
+            const roster = Array.isArray(team.players) ? team.players : [];
+            for (const p of roster) {
+                const gt = String((p && (p.name || p.gamertag)) || '').trim();
+                const key = normalizeKey(gt);
+                if (!key || seen.has(key)) continue;
+                seen.add(key);
+                candidates.push({
+                    gamertag: gt,
+                    teamId: team.id,
+                    teamName: team.name
+                });
+            }
+        }
+        return candidates;
+    }
+
+    function computeTournamentMvpLeader(mvpVoting, championTeamId, teams) {
+        const votesMap = (mvpVoting && mvpVoting.votes && typeof mvpVoting.votes === 'object') ? mvpVoting.votes : {};
+        const championTeam = (Array.isArray(teams) && championTeamId) ? teams.find((t) => t.id === championTeamId) : null;
+        const championKeys = new Set(
+            (championTeam && Array.isArray(championTeam.players) ? championTeam.players : [])
+                .map((p) => normalizeKey(p && (p.name || p.gamertag)))
+                .filter(Boolean)
+        );
+
+        const tally = new Map();
+        let totalVotes = 0;
+        for (const v of Object.values(votesMap)) {
+            if (!v || !v.candidateGt) continue;
+            const key = normalizeKey(v.candidateGt);
+            if (!key) continue;
+            totalVotes++;
+            const votedAt = Number(v.votedAt || 0);
+            const existing = tally.get(key);
+            if (!existing) {
+                tally.set(key, {
+                    gamertag: String(v.candidateGt).trim(),
+                    teamName: String(v.candidateTeamName || '').trim(),
+                    count: 1,
+                    firstAt: votedAt,
+                    isChampion: championKeys.has(key)
+                });
+            } else {
+                existing.count += 1;
+                if (votedAt && (!existing.firstAt || votedAt < existing.firstAt)) {
+                    existing.firstAt = votedAt;
+                }
+            }
+        }
+
+        const ranking = Array.from(tally.values())
+            .sort((a, b) => {
+                if (b.count !== a.count) return b.count - a.count;
+                if (a.isChampion !== b.isChampion) return a.isChampion ? -1 : 1;
+                return (a.firstAt || 0) - (b.firstAt || 0);
+            })
+            .map(({ gamertag, count, teamName }) => ({ gamertag, count, teamName }));
+
+        const topMvp = ranking.length > 0 ? { gamertag: ranking[0].gamertag, count: ranking[0].count } : null;
+        return { totalVotes, ranking, topMvp };
+    }
+
+    function castGrandFinalMvpVote(tournament, params, nowMs) {
+        if (isTournamentCancelled(tournament)) return cancelledResponse(tournament);
+        const now = Number.isFinite(nowMs) ? nowMs : Date.now();
+        const cfg = params || {};
+        const authorId = String(cfg.authorId || '').trim();
+        const voterGt = String(cfg.authorGamertag || '').trim();
+        const candidateGtRaw = String(cfg.candidateGamertag || '').trim();
+        const voterKey = normalizeKey(voterGt);
+        const candidateKey = normalizeKey(candidateGtRaw);
+
+        if (!voterKey || !authorId) {
+            return {
+                ok: false,
+                reason: 'MISSING_GAMERTAG',
+                message: '⚠️ Vincula tu Gamertag primero antes de votar por el MVP.'
+            };
+        }
+
+        const candidates = getGrandFinalCandidates(tournament);
+        if (candidates.length < 2) {
+            return {
+                ok: false,
+                reason: 'GRAND_FINAL_NOT_READY',
+                message: '⏳ La votación de MVP se abre cuando estén definidos los 2 equipos de la Gran Final.'
+            };
+        }
+
+        const isRegisteredPlayer = (tournament.teams || []).some((t) =>
+            Array.isArray(t.players) && t.players.some((p) => normalizeKey(p && (p.name || p.gamertag)) === voterKey)
+        );
+        if (!isRegisteredPlayer) {
+            return {
+                ok: false,
+                reason: 'NOT_TOURNAMENT_PLAYER',
+                message: `⛔ Solo jugadores inscritos en **${tournament.id}** pueden votar por el MVP.`
+            };
+        }
+
+        const candidateObj = candidates.find((c) => normalizeKey(c.gamertag) === candidateKey);
+        if (!candidateObj) {
+            return {
+                ok: false,
+                reason: 'INVALID_CANDIDATE',
+                message: '⚠️ Solo puedes elegir a un jugador de los 2 equipos de la Gran Final.'
+            };
+        }
+
+        if (voterKey === normalizeKey(candidateObj.gamertag)) {
+            return {
+                ok: false,
+                reason: 'SELF_VOTE_FORBIDDEN',
+                message: '⛔ No puedes votar por ti mismo para el MVP.'
+            };
+        }
+
+        if (!tournament.mvpVoting || typeof tournament.mvpVoting !== 'object') {
+            tournament.mvpVoting = { status: 'open', openedAt: now, votes: {}, votersByGt: {} };
+        }
+        if (!tournament.mvpVoting.votes || typeof tournament.mvpVoting.votes !== 'object') {
+            tournament.mvpVoting.votes = {};
+        }
+        if (!tournament.mvpVoting.votersByGt || typeof tournament.mvpVoting.votersByGt !== 'object') {
+            tournament.mvpVoting.votersByGt = {};
+        }
+
+        if (tournament.mvpVoting.votes[authorId] || tournament.mvpVoting.votersByGt[voterKey]) {
+            return {
+                ok: false,
+                reason: 'ALREADY_VOTED',
+                message: '⚠️ Ya emitiste tu voto para el MVP de este torneo (1 voto por jugador).'
+            };
+        }
+
+        tournament.mvpVoting.votes[authorId] = {
+            voterGt,
+            candidateGt: candidateObj.gamertag,
+            candidateTeamName: candidateObj.teamName,
+            votedAt: now
+        };
+        tournament.mvpVoting.votersByGt[voterKey] = candidateObj.gamertag;
+        tournament.mvpVoting.updatedAt = now;
+
+        const summary = computeTournamentMvpLeader(tournament.mvpVoting, tournament.championTeamId, tournament.teams);
+        tournament.mvpVoting.topMvp = summary.topMvp;
+        tournament.mvpVoting.ranking = summary.ranking;
+
+        if (summary.topMvp && Array.isArray(tournament.winners) && tournament.winners.length > 0) {
+            tournament.winners[0].mvpGamertag = summary.topMvp.gamertag;
+            tournament.winners[0].mvpVotes = summary.topMvp.count;
+        }
+
+        return {
+            ok: true,
+            candidateGamertag: candidateObj.gamertag,
+            candidateTeamName: candidateObj.teamName,
+            topMvp: summary.topMvp,
+            ranking: summary.ranking,
+            totalVotes: summary.totalVotes
+        };
+    }
+
+    function buildMvpDiscordCard(tournament) {
+        const trnId = String((tournament && tournament.id) || '').toUpperCase();
+        const candidates = getGrandFinalCandidates(tournament);
+        const gf = findGrandFinalMatch(tournament);
+        const teams = (tournament && Array.isArray(tournament.teams)) ? tournament.teams : [];
+        const teamA = teams.find((t) => t.id === (gf && gf.teamAId));
+        const teamB = teams.find((t) => t.id === (gf && gf.teamBId));
+        const summary = computeTournamentMvpLeader(tournament && tournament.mvpVoting, tournament && tournament.championTeamId, teams);
+        const bracketUrl = `https://halomatch.vercel.app/?torneo=${encodeURIComponent(trnId)}`;
+
+        const boardLines = summary.ranking.length
+            ? summary.ranking.slice(0, 8).map((r, idx) =>
+                `${idx === 0 ? '👑' : `${idx + 1}.`} **${r.gamertag}**${r.teamName ? ` (${r.teamName})` : ''} — **${r.count}** ${r.count === 1 ? 'voto' : 'votos'}`
+            )
+            : ['_Aún no hay votos. ¡Sé el primer jugador en votar abajo!_'];
+
+        const options = candidates.slice(0, 25).map((c) => ({
+            label: String(c.gamertag).slice(0, 100),
+            description: String(c.teamName || 'Finalista').slice(0, 100),
+            value: String(c.gamertag).slice(0, 100)
+        }));
+
+        return {
+            embeds: [{
+                title: `⭐ MVP • ${trnId}`,
+                url: bracketUrl,
+                color: 0xe8a938,
+                description: [
+                    `🏆 **GRAN FINAL:** ${teamA ? teamA.name : 'Finalista A'} vs ${teamB ? teamB.name : 'Finalista B'}`,
+                    '• **Solo jugadores inscritos en el torneo** • **1 voto por jugador** • **Sin auto-voto**',
+                    '• El más votado quedará guardado automáticamente en el **Historial Oficial de Campeones**.',
+                    '',
+                    `📊 **Votos acumulados (${summary.totalVotes}):**`,
+                    ...boardLines,
+                    '',
+                    `🔗 [Ver Bracket y Campeones](${bracketUrl})`
+                ].join('\n'),
+                footer: { text: `MVP Oficial Gran Final • ${trnId}` },
+                timestamp: new Date().toISOString()
+            }],
+            components: [
+                {
+                    type: 1,
+                    components: [{
+                        type: 3,
+                        custom_id: `parcero_mvp_vote:${trnId}`,
+                        placeholder: '⭐ Votar por el MVP de la Gran Final...',
+                        min_values: 1,
+                        max_values: 1,
+                        options
+                    }]
+                },
+                {
+                    type: 1,
+                    components: [{
+                        type: 2,
+                        style: 2,
+                        label: 'Vincular Gamertag',
+                        emoji: { name: '🔗' },
+                        custom_id: `parcero_link:${trnId}`
+                    }]
+                }
+            ]
+        };
+    }
+
     return {
         OFFICIAL_COLORS,
         balanceTournamentTeams,
@@ -1120,6 +1375,11 @@
         confirmOrDisputeMatch,
         resolveExpiredConfirmations,
         adminMoveOrSetMatchResult,
-        syncBracketStructure
+        syncBracketStructure,
+        findGrandFinalMatch,
+        getGrandFinalCandidates,
+        computeTournamentMvpLeader,
+        castGrandFinalMvpVote,
+        buildMvpDiscordCard
     };
 }));

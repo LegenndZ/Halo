@@ -1841,6 +1841,7 @@
             String(w.tournamentName || '').toLowerCase().includes(q) ||
             String(w.tournamentId || '').toLowerCase().includes(q) ||
             String(w.teamName || '').toLowerCase().includes(q) ||
+            String(w.mvpGamertag || '').toLowerCase().includes(q) ||
             String(w.date || '').toLowerCase().includes(q) ||
             (w.players || []).some(p => String(p).toLowerCase().includes(q))
         );
@@ -1848,7 +1849,13 @@
             box.innerHTML = '<div class="p-6 text-center text-xs text-slate-400">Aún no hay ganadores registrados. Cuando finalice un torneo aparecerán aquí automáticamente.</div>';
             return;
         }
-        box.innerHTML = filtered.map(w => `
+        box.innerHTML = filtered.map(w => {
+            const mvpName = String(w.mvpGamertag || '').trim();
+            const mvpVotes = Number(w.mvpVotes) || 0;
+            const mvpBadge = mvpName
+                ? `<div class="mt-2 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded bg-amber-400/20 border border-amber-400/60 text-amber-200 font-orbitron font-bold text-[10px] tracking-wide">⭐ MVP: ${escapeHtml(mvpName)}${mvpVotes > 0 ? ` (${mvpVotes} ${mvpVotes === 1 ? 'voto' : 'votos'})` : ''}</div>`
+                : '';
+            return `
             <div class="hcs-winner-row grid grid-cols-12 items-stretch">
                 <div class="col-span-2 sm:col-span-1 bg-[#e8a938] text-[#111317] font-hcs font-extrabold text-2xl sm:text-3xl flex items-center justify-center py-3">
                     ${w.position || '1'}
@@ -1862,6 +1869,7 @@
                         <div class="flex flex-wrap gap-1.5 mt-1">
                             ${(w.players || []).map(p => `<span class="hcs-player-chip-gold">${p}</span>`).join('')}
                         </div>
+                        ${mvpBadge}
                     </div>
                 </div>
                 <div class="col-span-4 border-l border-[#e8a938]/55 px-2.5 sm:px-4 py-3 flex flex-col justify-center items-end text-right">
@@ -1869,7 +1877,8 @@
                     <div class="font-hcs font-bold text-xs sm:text-sm text-[#e8a938] tracking-wider mt-0.5">${w.tournamentId || ''} • ${w.date || ''}</div>
                 </div>
             </div>
-        `).join('');
+        `;
+        }).join('');
     }
 
     async function runVercelParceroSyncTick() {
