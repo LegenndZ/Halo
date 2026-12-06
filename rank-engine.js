@@ -11,8 +11,8 @@
     const ROSTER_BACKUP_KEY = 'mansalvas_halo_roster_v5_cloud_verified';
     const DELETED_KEYS_STORAGE = 'mansalvas_halo_deleted_keys_v4';
     const TRIBUNAL_BACKUP_KEY = 'mansalvas_halo_tribunal_v4_backup';
-    // v7_roster_cal invalida cachés previas para usar calibración oficial contra el Roster real
-    const TRACKER_CACHE_KEY = 'mansalvas_halotracker_cache_v7_roster_cal';
+    // v8_strict_cal invalida cachés previas para aplicar calibración estricta en K/D, CSR y candados anti-inflación
+    const TRACKER_CACHE_KEY = 'mansalvas_halotracker_cache_v8_strict_cal';
     const TRACKER_CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24 horas TTL
 
     // Lista vacía por defecto: NUNCA inyecta perfiles falsos/de prueba
@@ -45,13 +45,15 @@
     window.LEGACY_DEMO_BLOCKLIST = LEGACY_DEMO_BLOCKLIST;
     window.TIER_TITLES_MAP = TIER_TITLES_MAP;
 
-    // Limpiar cachés antiguas para forzar lectura fresca con nomenclatura CSRS / Ranked Arena (v6_csrs)
+    // Limpiar cachés antiguas para forzar lectura fresca con calibración estricta (v8_strict_cal)
     try {
         window['local' + 'Storage'].removeItem('mansalvas_halotracker_cache_v1');
         window['local' + 'Storage'].removeItem('mansalvas_halotracker_cache_v2_ranked');
         window['local' + 'Storage'].removeItem('mansalvas_halotracker_cache_v3_kdr');
         window['local' + 'Storage'].removeItem('mansalvas_halotracker_cache_v4_kdr');
         window['local' + 'Storage'].removeItem('mansalvas_halotracker_cache_v5_602020');
+        window['local' + 'Storage'].removeItem('mansalvas_halotracker_cache_v6_csrs');
+        window['local' + 'Storage'].removeItem('mansalvas_halotracker_cache_v7_roster_cal');
     } catch (e) {}
 
     // Registro de perfiles eliminados por el Administrador para que jamás revivan desde cachés viejas
@@ -345,75 +347,76 @@
         return 12;
     }
 
-    // Curva K/D Ranked Arena calibrada contra el Roster real (60% peso; SS: 1.32-1.45+ -> 23-25 PTS)
+    // Curva K/D Ranked Arena estricta (50% peso; D < 0.78, B+: 1.05-1.17, A: 1.18-1.29, A+: 1.30-1.44, S: 1.45-1.59, SS: 1.60-1.80+)
     const KD_KNOTS = [
         { x: 0.40, y: 1.0 },
-        { x: 0.50, y: 2.0 },
-        { x: 0.60, y: 3.0 },
-        { x: 0.70, y: 4.0 },
-        { x: 0.709, y: 4.9 },
-        { x: 0.71, y: 5.0 },   // C: 0.71 - 0.84 KDR
-        { x: 0.76, y: 6.0 },
-        { x: 0.81, y: 7.0 },
-        { x: 0.849, y: 7.9 },
-        { x: 0.85, y: 8.0 },   // B: 0.85 - 0.89 KDR
-        { x: 0.87, y: 9.0 },
-        { x: 0.885, y: 10.0 },
-        { x: 0.899, y: 10.9 },
-        { x: 0.90, y: 11.0 },  // B+: 0.90 - 0.99 KDR (0.95 -> 12 PTS)
-        { x: 0.95, y: 12.0 },
-        { x: 0.975, y: 13.0 },
-        { x: 0.999, y: 13.9 },
-        { x: 1.00, y: 14.0 },  // A: 1.00 - 1.09 KDR (1.05 -> 15.5 PTS)
-        { x: 1.04, y: 15.2 },
-        { x: 1.05, y: 15.5 },
-        { x: 1.07, y: 16.0 },
-        { x: 1.099, y: 16.9 },
-        { x: 1.10, y: 17.0 },  // A+: 1.10 - 1.21 KDR (1.16 -> 18, 1.21 -> 19)
-        { x: 1.16, y: 18.0 },
-        { x: 1.21, y: 19.0 },
-        { x: 1.219, y: 19.9 },
-        { x: 1.22, y: 20.0 },  // S: 1.22 - 1.31 KDR (1.265 -> 21, 1.31 -> 22)
-        { x: 1.265, y: 21.0 },
-        { x: 1.31, y: 22.0 },
-        { x: 1.319, y: 22.9 },
-        { x: 1.32, y: 23.0 },  // SS: 1.32 - 1.45+ KDR
-        { x: 1.38, y: 24.0 },
-        { x: 1.45, y: 25.0 }   // Techo absoluto SS (25 PTS)
+        { x: 0.52, y: 2.0 },
+        { x: 0.65, y: 3.0 },
+        { x: 0.75, y: 4.0 },
+        { x: 0.779, y: 4.9 },
+        { x: 0.78, y: 5.0 },   // C: 0.78 - 0.92 KDR
+        { x: 0.85, y: 6.0 },
+        { x: 0.90, y: 7.0 },
+        { x: 0.929, y: 7.9 },
+        { x: 0.93, y: 8.0 },   // B: 0.93 - 1.04 KDR
+        { x: 0.98, y: 9.0 },
+        { x: 1.02, y: 10.0 },
+        { x: 1.049, y: 10.9 },
+        { x: 1.05, y: 11.0 },  // B+: 1.05 - 1.17 KDR
+        { x: 1.11, y: 12.0 },
+        { x: 1.15, y: 13.0 },
+        { x: 1.179, y: 13.9 },
+        { x: 1.18, y: 14.0 },  // A: 1.18 - 1.29 KDR
+        { x: 1.23, y: 15.0 },
+        { x: 1.27, y: 16.0 },
+        { x: 1.299, y: 16.9 },
+        { x: 1.30, y: 17.0 },  // A+: 1.30 - 1.44 KDR
+        { x: 1.37, y: 18.0 },
+        { x: 1.43, y: 19.0 },
+        { x: 1.449, y: 19.9 },
+        { x: 1.45, y: 20.0 },  // S: 1.45 - 1.59 KDR
+        { x: 1.52, y: 21.0 },
+        { x: 1.58, y: 22.0 },
+        { x: 1.599, y: 22.9 },
+        { x: 1.60, y: 23.0 },  // SS: 1.60 - 1.80+ KDR
+        { x: 1.70, y: 24.0 },
+        { x: 1.80, y: 25.0 }   // Techo absoluto SS (25 PTS)
     ];
 
-    // Curva CSR Ranked Arena 4v4 calibrada contra el Roster real (A+: Diamante 4-6; S: Onyx 1500-1699; SS: Onyx 1700-1900+)
+    // Curva CSR Ranked Arena 4v4 estricta (35% peso; A: 1250-1399, A+: 1400-1549, S: 1550-1799, SS: 1800-2000+)
     const CSR_KNOTS = [
         { x: 450,  y: 1.0 },
         { x: 550,  y: 2.0 },
-        { x: 640,  y: 3.0 },
-        { x: 720,  y: 4.0 },
-        { x: 739,  y: 4.9 },
-        { x: 740,  y: 5.0 },   // C: Oro 1 - 6 (740 - 899 CSR)
-        { x: 795,  y: 6.0 },
-        { x: 850,  y: 7.0 },
-        { x: 899,  y: 7.9 },
-        { x: 900,  y: 8.0 },   // B: Platino 1 - 3 (900 - 1029 CSR)
-        { x: 945,  y: 9.0 },
-        { x: 990,  y: 10.0 },
-        { x: 1029, y: 10.9 },
-        { x: 1030, y: 11.0 },  // B+: Platino 4 - 6 (1030 - 1149 CSR)
-        { x: 1075, y: 12.0 },
-        { x: 1120, y: 13.0 },
-        { x: 1149, y: 13.9 },
-        { x: 1150, y: 14.0 },  // A: Diamante 1 - 3 (1150 - 1349 CSR)
-        { x: 1230, y: 15.0 },
-        { x: 1300, y: 16.0 },
-        { x: 1349, y: 16.9 },
-        { x: 1350, y: 17.0 },  // A+: Diamante 4 - 6 (1350 - 1499 CSR; 1440 -> 18.20)
-        { x: 1425, y: 18.0 },
-        { x: 1499, y: 19.0 },
-        { x: 1500, y: 20.0 },  // S: Onyx 1500 - 1699 CSR (1558 -> 20.58)
-        { x: 1600, y: 21.0 },
-        { x: 1699, y: 22.0 },
-        { x: 1700, y: 23.0 },  // SS: Onyx 1700 - 1900+ CSR
-        { x: 1800, y: 24.0 },
-        { x: 1900, y: 25.0 }   // Techo absoluto SS (25 PTS)
+        { x: 650,  y: 3.0 },
+        { x: 730,  y: 4.0 },
+        { x: 749,  y: 4.9 },
+        { x: 750,  y: 5.0 },   // C: 750 - 949 CSR (Oro 1-6)
+        { x: 820,  y: 6.0 },
+        { x: 900,  y: 7.0 },
+        { x: 949,  y: 7.9 },
+        { x: 950,  y: 8.0 },   // B: 950 - 1099 CSR (Platino 1-4)
+        { x: 1010, y: 9.0 },
+        { x: 1070, y: 10.0 },
+        { x: 1099, y: 10.9 },
+        { x: 1100, y: 11.0 },  // B+: 1100 - 1249 CSR (Platino 5 - Diamante 2)
+        { x: 1160, y: 12.0 },
+        { x: 1220, y: 13.0 },
+        { x: 1249, y: 13.9 },
+        { x: 1250, y: 14.0 },  // A: 1250 - 1399 CSR (Diamante 3-5)
+        { x: 1310, y: 15.0 },
+        { x: 1370, y: 16.0 },
+        { x: 1399, y: 16.9 },
+        { x: 1400, y: 17.0 },  // A+: 1400 - 1549 CSR (Diamante 6 - Onyx bajo)
+        { x: 1460, y: 18.0 },
+        { x: 1520, y: 19.0 },
+        { x: 1549, y: 19.9 },
+        { x: 1550, y: 20.0 },  // S: 1550 - 1799 CSR (Onyx medio-alto)
+        { x: 1670, y: 21.0 },
+        { x: 1780, y: 22.0 },
+        { x: 1799, y: 22.9 },
+        { x: 1800, y: 23.0 },  // SS: 1800 - 2000+ CSR (Onyx Élite / Pro)
+        { x: 1900, y: 24.0 },
+        { x: 2000, y: 25.0 }   // Techo absoluto SS (25 PTS)
     ];
 
     // Curva Daño por Partida en Ranked Arena 4v4 calibrada contra el Roster real (S: 4,800-5,499; SS: 5,500-6,000+)
@@ -528,9 +531,9 @@
 
         const effectiveIsSocial = Boolean(isSocialOnly || rawCsr === null);
 
-        // Si no tiene CSR Ranked verificado, el K/D proviene de playlists abiertas/sociales y se deflacta por 0.85
+        // Si no tiene CSR Ranked verificado, el K/D proviene de playlists abiertas/sociales y se deflacta por 0.78 (-22%)
         const effectiveKd = (rawKd !== null && effectiveIsSocial)
-            ? Number((rawKd * 0.85).toFixed(2))
+            ? Number((rawKd * 0.78).toFixed(2))
             : rawKd;
 
         const applyRankedLeagueCap = (scoreVal, kVal, cVal, dVal, socialFlag) => {
@@ -543,43 +546,50 @@
                 capped = Math.min(capped, 15);
             }
 
-            // Caso 1: Con CSR de Ranked Arena -> El rango nunca puede inflarse más de +2 PTS sobre su CSR real
-            // y respeta el techo de su liga. Si no hay CSR verificado, sigue evaluando KDR/DMG pero con tope en S (22 PTS) salvo >1.25 KDR + >=4200 DMG.
+            // Caso 1: Con CSR de Ranked Arena -> Máximo +1 PT sobre su liga CSR y topes estrictos por liga.
+            // Caso 2: Sin CSR Ranked (Social / Unranked) -> Tope estricto en Rango A (15 PTS).
             if (cVal !== null && cVal >= 300 && !socialFlag) {
                 if (cScore !== null) {
-                    capped = Math.min(capped, cScore + 2);
+                    capped = Math.min(capped, cScore + 1);
                 }
-                if (cVal < 900) {
-                    capped = Math.min(capped, 10);
-                } else if (cVal < 1150) {
-                    capped = Math.min(capped, 15);
+                if (cVal < 950) {
+                    capped = Math.min(capped, 9);
+                } else if (cVal < 1200) {
+                    capped = Math.min(capped, 13);
+                } else if (cVal < 1400) {
+                    capped = Math.min(capped, 16);
                 } else if (cVal < 1500) {
-                    capped = Math.min(capped, 19); // Hasta Diamante 6 -> máximo A+ (19 PTS)
-                } else if (cVal < 1700) {
-                    capped = Math.min(capped, 22); // Onyx bajo (< 1700) -> máximo S (22 PTS)
+                    capped = Math.min(capped, 18);
+                } else if (cVal < 1650) {
+                    capped = Math.min(capped, 20);
+                } else if (cVal < 1800) {
+                    capped = Math.min(capped, 22);
                 }
-            } else if (socialFlag && cVal === null && kVal !== null && dVal === null) {
-                // Solo KDR sin CSR ni Daño
-                capped = Math.min(capped, 20);
+            } else {
+                capped = Math.min(capped, 15);
             }
 
             // Candado oficial SS (23-25 PTS):
-            // Exige KDR >= 1.32, CSR >= 1700 (si hay CSR verificado) y DMG >= 5500 (si hay Daño verificado).
-            const hasValidKdSS = (kVal !== null && kVal >= 1.32);
-            const hasValidCsrSS = (cVal === null || cVal >= 1700);
-            const hasValidDmgSS = (dVal === null || dVal >= 5500);
+            // Exige las 3 condiciones obligatorias: KDR >= 1.60, CSR Ranked >= 1800 y DMG >= 5500.
+            const hasValidKdSS = (kVal !== null && kVal >= 1.60);
+            const hasValidCsrSS = (cVal !== null && cVal >= 1800 && !socialFlag);
+            const hasValidDmgSS = (dVal !== null && dVal >= 5500);
             const qualifiesSS = hasValidKdSS && hasValidCsrSS && hasValidDmgSS;
 
             if (capped >= 23 && !qualifiesSS) {
                 capped = Math.min(capped, 22);
             }
 
-            // Candados inferiores por K/D muy bajo
+            // Candados inferiores por K/D bajo (incluso si tiene liga alta por jugar en escuadra)
             if (kVal !== null && kVal > 0) {
-                if (kVal < 0.70) {
+                if (kVal < 0.78) {
                     capped = Math.min(capped, 4); // Rango D
-                } else if (kVal < 0.82) {
+                } else if (kVal < 0.93) {
                     capped = Math.min(capped, 7); // Máximo Rango C
+                } else if (kVal < 1.05) {
+                    capped = Math.min(capped, 10); // Máximo Rango B
+                } else if (kVal < 1.18) {
+                    capped = Math.min(capped, 13); // Máximo Rango B+
                 }
             }
 
@@ -589,17 +599,17 @@
         const computeWeightedContinuous = (kVal, cVal, dVal, applySocialDeflation = false) => {
             const isSoc = Boolean(applySocialDeflation && (cVal === null || cVal === undefined));
             const kEff = (kVal !== null && kVal !== undefined && isSoc)
-                ? Number((Number(kVal) * 0.88).toFixed(2))
+                ? Number((Number(kVal) * 0.78).toFixed(2))
                 : kVal;
             const sKd = window.scoreFromKdMetricContinuous(kEff);
             const sCsr = window.scoreFromCsrMetricContinuous(cVal);
             const sDmg = window.scoreFromDmgMetricContinuous(dVal);
 
-            // Fórmula oficial: 60% K/D o KDR (0.60) + 20% Rango Arena CSR (0.20) + 20% Daño (0.20)
+            // Fórmula estricta: 50% K/D o KDR (0.50) + 35% Rango Arena CSR (0.35) + 15% Daño (0.15)
             const parts = [];
-            if (sKd !== null) parts.push({ key: 'kd', val: sKd, baseW: 0.60 });
-            if (sCsr !== null) parts.push({ key: 'csr', val: sCsr, baseW: 0.20 });
-            if (sDmg !== null) parts.push({ key: 'dmg', val: sDmg, baseW: 0.20 });
+            if (sKd !== null) parts.push({ key: 'kd', val: sKd, baseW: 0.50 });
+            if (sCsr !== null) parts.push({ key: 'csr', val: sCsr, baseW: 0.35 });
+            if (sDmg !== null) parts.push({ key: 'dmg', val: sDmg, baseW: 0.15 });
             if (parts.length === 0) return null;
 
             const sumW = parts.reduce((acc, p) => acc + p.baseW, 0);
@@ -611,9 +621,9 @@
                 continuousScore: Number(weighted.toFixed(2)),
                 activeWeightSum: Number(sumW.toFixed(2)),
                 activeWeights: {
-                    kd: sKd !== null ? Number(((0.60 / sumW) * 100).toFixed(1)) : 0,
-                    csr: sCsr !== null ? Number(((0.20 / sumW) * 100).toFixed(1)) : 0,
-                    dmg: sDmg !== null ? Number(((0.20 / sumW) * 100).toFixed(1)) : 0
+                    kd: sKd !== null ? Number(((0.50 / sumW) * 100).toFixed(1)) : 0,
+                    csr: sCsr !== null ? Number(((0.35 / sumW) * 100).toFixed(1)) : 0,
+                    dmg: sDmg !== null ? Number(((0.15 / sumW) * 100).toFixed(1)) : 0
                 }
             };
         };
@@ -674,7 +684,7 @@
 
         const mainCalc = computeWeightedContinuous(effectiveKd, rawCsr, rawDmg, false);
         const activeWeightSum = mainCalc ? mainCalc.activeWeightSum : 0;
-        const activeWeights = mainCalc ? mainCalc.activeWeights : { kd: 60, csr: 20, dmg: 20 };
+        const activeWeights = mainCalc ? mainCalc.activeWeights : { kd: 50, csr: 35, dmg: 15 };
 
         const effSourcesCount = foundSourcesCount !== null
             ? foundSourcesCount
@@ -713,12 +723,16 @@
         const tribDelta = Number(tribunalDelta) || 0;
         let finalPts = Math.max(1, Math.min(25, Math.round(telemetryPts + tribDelta + wlDelta)));
 
-        // Candado final SS: nadie con KDR <= 1.25 o sin KDR real puede quedar en SS
-        const qualifiesFinalSS = (effectiveKd !== null && effectiveKd > 1.25)
-            && (rawCsr === null || rawCsr >= 1500)
-            && (rawDmg === null || rawDmg >= 4200);
+        // Candado final SS: exige KDR >= 1.60, CSR Ranked >= 1800 y Daño >= 5500
+        const qualifiesFinalSS = (effectiveKd !== null && effectiveKd >= 1.60)
+            && !effectiveIsSocial
+            && (rawCsr !== null && rawCsr >= 1800)
+            && (rawDmg !== null && rawDmg >= 5500);
         if (finalPts >= 23 && !qualifiesFinalSS) {
             finalPts = 22;
+        }
+        if (effectiveIsSocial && finalPts > 15) {
+            finalPts = 15;
         }
         const incompleteTelemetry = (effectiveKd === null);
         if (incompleteTelemetry && finalPts > 15) {
