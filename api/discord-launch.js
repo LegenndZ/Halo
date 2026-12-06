@@ -142,15 +142,21 @@ export default async function handler(req, res) {
 
     const trnId = String(tournament.id).toUpperCase();
 
-    // Candado anti-sobrescritura: si el torneo ya existe en Firestore, rechazar con 409
+    // Candado anti-sobrescritura: rechazar con 409 solo si el torneo ya fue publicado en Discord (createdBy/discordPin)
     try {
-        const existsRes = await fetch(`${FIRESTORE_BASE}/tournaments/${encodeURIComponent(trnId)}`);
+        const existsRes = await fetch(`${FIRESTORE_BASE}/tournaments/${encodeURIComponent(trnId)}?t=${Date.now()}`, { cache: 'no-store' });
         if (existsRes.ok) {
-            return res.status(409).json({
-                ok: false,
-                error: 'TOURNAMENT_LOCKED',
-                message: `El torneo ${trnId} ya fue lanzado y está bloqueado.`
-            });
+            const existingDoc = await existsRes.json().catch(() => null);
+            const existing = existingDoc && existingDoc.fields
+                ? fromFirestoreValue({ mapValue: { fields: existingDoc.fields } })
+                : null;
+            if (existing && (existing.discordPin?.messageId || existing.createdBy)) {
+                return res.status(409).json({
+                    ok: false,
+                    error: 'TOURNAMENT_LOCKED',
+                    message: `El torneo ${trnId} ya fue lanzado y está bloqueado.`
+                });
+            }
         }
     } catch {}
 

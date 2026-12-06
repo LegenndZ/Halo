@@ -207,6 +207,7 @@ export default async function handler(req, res) {
         const processedSet = new Set(processedMsgIds);
         let sessionsDirty = false;
         let processedCount = 0;
+        const updatedTournamentIds = new Set();
 
         // 1) Leer últimos 25 mensajes de Discord por HTTPS REST
         const msgRes = await fetch(`https://discord.com/api/v10/channels/${channelId}/messages?limit=25`, {
@@ -285,6 +286,7 @@ export default async function handler(req, res) {
                 if (result.ok) {
                     await firestorePatchDoc(`tournaments/${encodeURIComponent(trnId)}`, tournament);
                     await syncWinnersToFirestore(tournament);
+                    updatedTournamentIds.add(trnId);
                 }
                 await postChannelMessage(channelId, botToken, result.message || 'Procesado.');
             }
@@ -332,6 +334,7 @@ export default async function handler(req, res) {
 
             if (dirty) {
                 await firestorePatchDoc(`tournaments/${encodeURIComponent(trn.id)}`, trn);
+                updatedTournamentIds.add(String(trn.id).toUpperCase());
             }
         }
 
@@ -339,7 +342,8 @@ export default async function handler(req, res) {
             ok: true,
             processedMessages: processedCount,
             autoSealedTotal,
-            unpinnedTotal
+            unpinnedTotal,
+            updatedTournamentIds: Array.from(updatedTournamentIds)
         });
     } catch (err) {
         console.error('[parcero-sync] error:', err?.message || err);
