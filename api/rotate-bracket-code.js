@@ -1,14 +1,14 @@
 // ============================================================================
 // UNSC TAC-BALANCER V2 — VERCEL SERVERLESS FUNCTION (api/rotate-bracket-code.js)
-// Genera un código aleatorio de 6 dígitos vigente por 6 horas, guarda su hash
-// en Firestore (tournamentMeta/bracketTempAuth) y lo envía por Resend al correo
-// configurado en ADMIN_NOTIFY_EMAIL (ronaldf18@hotmail.com).
+// Genera un código aleatorio de 6 dígitos vigente por 12 horas (rotado cada 6h),
+// guarda su hash en Firestore (tournamentMeta/bracketTempAuth) y lo envía por Resend
+// al correo configurado en ADMIN_NOTIFY_EMAIL (ronaldf18@hotmail.com).
 // ============================================================================
 
 import crypto from 'node:crypto';
 
 const FIRESTORE_META_DOC = 'https://firestore.googleapis.com/v1/projects/halomatch-d9240/databases/(default)/documents/artifacts/halomatch-d9240/public/data/tournamentMeta/bracketTempAuth';
-const SIX_HOURS_MS = 6 * 60 * 60 * 1000;
+const TWELVE_HOURS_MS = 12 * 60 * 60 * 1000;
 
 function formatColombiaTime(ms) {
     return new Intl.DateTimeFormat('es-CO', {
@@ -53,16 +53,16 @@ export default async function handler(req, res) {
 
     const code = String(crypto.randomInt(100000, 1000000));
     const now = Date.now();
-    const expiresAt = now + SIX_HOURS_MS;
+    const expiresAt = now + TWELVE_HOURS_MS;
     const codeHash = hashTempCode(cronSecret, code);
 
-    // 1. Guardar hash y vencimiento (+6h) en Firestore (invalida el código anterior)
+    // 1. Guardar hash y vencimiento (+12h) en Firestore (invalida el código anterior)
     const fsBody = {
         fields: {
             codeHash: { stringValue: codeHash },
             createdAt: { integerValue: String(now) },
             expiresAt: { integerValue: String(expiresAt) },
-            windowHours: { integerValue: '6' }
+            windowHours: { integerValue: '12' }
         }
     };
 
@@ -89,7 +89,7 @@ export default async function handler(req, res) {
                 Este código de 6 dígitos solo permite <strong>mover equipos/jugadores y editar marcadores</strong> en el Bracket de Torneo. No permite crear ni cancelar torneos ni modificar el tráiler.
             </p>
             <div style="background:#131822; border:2px solid #facc15; border-radius:10px; padding:18px; text-align:center; margin:16px 0;">
-                <div style="font-size:11px; color:#94a3b8; letter-spacing:2px; margin-bottom:6px;">CÓDIGO ACTIVO (6 HORAS)</div>
+                <div style="font-size:11px; color:#94a3b8; letter-spacing:2px; margin-bottom:6px;">CÓDIGO ACTIVO (12 HORAS)</div>
                 <div style="font-size:38px; font-weight:900; letter-spacing:8px; color:#facc15; font-family:monospace;">${code}</div>
             </div>
             <p style="margin:8px 0; font-size:13px; color:#cbd5e1;">
@@ -97,7 +97,7 @@ export default async function handler(req, res) {
                 <strong>Expira exactamente:</strong> ${expiresStr} (Hora Colombia)
             </p>
             <p style="margin:16px 0 0; font-size:11px; color:#64748b;">
-                Al cumplirse las 6 horas se genera uno nuevo automáticamente y este deja de funcionar.
+                Se rota automáticamente cada 6 horas (y tiene 12 horas de vigencia de respaldo por si hay demoras en la programación). Al generarse uno nuevo, el anterior deja de funcionar.
             </p>
         </div>
     `;
