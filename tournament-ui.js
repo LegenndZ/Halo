@@ -1912,7 +1912,7 @@
     function startVercelParceroSyncLoop() {
         if (state.parceroSyncTimer) return;
         runVercelParceroSyncTick();
-        state.parceroSyncTimer = setInterval(runVercelParceroSyncTick, 4000);
+        state.parceroSyncTimer = setInterval(runVercelParceroSyncTick, 20000);
     }
 
     function stopVercelParceroSyncLoop() {

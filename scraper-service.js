@@ -1593,8 +1593,9 @@ async function initCloudSync() {
         }
     }).catch(() => {});
 
-    // Sincronización periódica cada 4.5s para Roster y Tribunal ONI
+    // Sincronización periódica cada 60s como respaldo (solo si la pestaña está visible y no hay WebSocket activo)
     setInterval(async () => {
+        if (document.hidden || window.__haloRosterRealtimeActive) return;
         const latest = await restGetDocument(activeRosterDocPath);
         if (latest && Array.isArray(latest.players) && latest.players.length > 0) {
             applyCloudDataToApp(latest);
@@ -1603,7 +1604,7 @@ async function initCloudSync() {
         if (latestTrib && latestTrib.status && window.onTribunalCloudUpdate) {
             window.onTribunalCloudUpdate(latestTrib);
         }
-    }, 4500);
+    }, 60000);
 
     // 6. Si existe configuración de SDK con API Key válida en el entorno, activar listener WebSocket vía import dinámico
     const sdkConfig = getCustomOrEnvFirebaseConfig();
@@ -1628,8 +1629,11 @@ async function initCloudSync() {
             window._sdkRosterDocRef = sdkDocRef;
             window._sdkSetDoc = fsMod.setDoc;
             fsMod.onSnapshot(sdkDocRef, (snap) => {
+                window.__haloRosterRealtimeActive = true;
                 if (snap.exists()) applyCloudDataToApp(snap.data());
-            }, () => {});
+            }, () => {
+                window.__haloRosterRealtimeActive = false;
+            });
         } catch (e) {}
     }
 }

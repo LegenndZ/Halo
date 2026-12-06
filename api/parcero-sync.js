@@ -206,6 +206,8 @@ function buildNeroGreetingPayload(trnId) {
 }
 
 const MANNERS_REMINDER = 'Sosito, o sea, ante todo los modales, primero salude, ¿no? Escriba `hola` 😤';
+let lastParceroSyncAt = 0;
+const SYNC_THROTTLE_MS = 10000;
 
 async function syncWinnersToFirestore(tournament) {
     if (!tournament || !Array.isArray(tournament.winners)) return;
@@ -226,6 +228,19 @@ export default async function handler(req, res) {
     if (!botToken || !channelId) {
         return res.status(200).json({ ok: false, reason: 'DISCORD_ENV_NOT_CONFIGURED' });
     }
+
+    const nowMs = Date.now();
+    if (nowMs - lastParceroSyncAt < SYNC_THROTTLE_MS) {
+        return res.status(200).json({
+            ok: true,
+            throttled: true,
+            processedMessages: 0,
+            autoSealedTotal: 0,
+            unpinnedTotal: 0,
+            updatedTournamentIds: []
+        });
+    }
+    lastParceroSyncAt = nowMs;
 
     try {
         const sessionsDoc = (await firestoreGetDoc('tournamentMeta/parceroSessions')) || {};
