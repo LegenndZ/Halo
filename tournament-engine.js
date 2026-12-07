@@ -700,26 +700,35 @@
             const champTeam = (tournament.teams || []).find((t) => t.id === winnerId);
             if (champTeam) {
                 if (!Array.isArray(tournament.winners)) tournament.winners = [];
-                const alreadyRecorded = tournament.winners.some((w) => w.tournamentId === tournament.id);
-                if (!alreadyRecorded) {
-                    const topMvp = tournament.mvpVoting && tournament.mvpVoting.topMvp ? tournament.mvpVoting.topMvp : null;
-                    const winnerEntry = {
-                        tournamentId: tournament.id,
-                        tournamentName: tournament.name,
-                        format: tournament.format,
-                        date: new Date().toISOString().slice(0, 10),
-                        teamId: champTeam.id,
-                        teamName: champTeam.name,
-                        colorHex: champTeam.hex,
-                        players: champTeam.players.map((p) => p.name || p.gamertag)
-                    };
-                    if (topMvp && topMvp.gamertag) {
-                        winnerEntry.mvpGamertag = topMvp.gamertag;
-                        winnerEntry.mvpVotes = Number(topMvp.count) || 0;
-                    }
+                const topMvp = tournament.mvpVoting && tournament.mvpVoting.topMvp ? tournament.mvpVoting.topMvp : null;
+                const existingIdx = tournament.winners.findIndex((w) => w.tournamentId === tournament.id);
+                const prevWinner = existingIdx > -1 ? tournament.winners[existingIdx] : null;
+                const winnerEntry = {
+                    tournamentId: tournament.id,
+                    tournamentName: tournament.name,
+                    format: tournament.format,
+                    date: (prevWinner && prevWinner.date) || new Date().toISOString().slice(0, 10),
+                    teamId: champTeam.id,
+                    teamName: champTeam.name,
+                    colorHex: champTeam.hex,
+                    svgPath: champTeam.svgPath || '',
+                    finishedAt: (prevWinner && prevWinner.finishedAt) || Date.now(),
+                    players: champTeam.players.map((p) => p.name || p.gamertag)
+                };
+                if (topMvp && topMvp.gamertag) {
+                    winnerEntry.mvpGamertag = topMvp.gamertag;
+                    winnerEntry.mvpVotes = Number(topMvp.count) || 0;
+                } else if (prevWinner && prevWinner.mvpGamertag) {
+                    winnerEntry.mvpGamertag = prevWinner.mvpGamertag;
+                    winnerEntry.mvpVotes = Number(prevWinner.mvpVotes) || 0;
+                }
+                if (existingIdx > -1) {
+                    tournament.winners[existingIdx] = winnerEntry;
+                } else {
                     tournament.winners.unshift(winnerEntry);
                 }
                 tournament.championTeamId = champTeam.id;
+                tournament.status = 'COMPLETED';
             }
         }
         syncBracketStructure(tournament);

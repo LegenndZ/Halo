@@ -6,6 +6,15 @@
     const TOURNAMENTS_COL = 'artifacts/halomatch-d9240/public/data/tournaments';
     const WINNERS_COL = 'artifacts/halomatch-d9240/public/data/tournamentWinners';
 
+    function safeHtml(str) {
+        return String(str ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
     const state = {
         mounted: false,
         subView: 'create',
@@ -155,6 +164,51 @@
         return null;
     }
 
+    async function syncTournamentWinnersToFirestore(tournamentObj) {
+        if (!tournamentObj || !Array.isArray(tournamentObj.winners) || !tournamentObj.winners.length) return;
+        const ctx = await ensureFirestoreContext();
+        const restBase = window.FIRESTORE_REST_BASE;
+
+        for (const rawW of tournamentObj.winners) {
+            if (!rawW || !rawW.teamName) continue;
+            const docId = String(rawW.tournamentId || tournamentObj.id || '').trim().toUpperCase();
+            if (!docId) continue;
+            const wObj = JSON.parse(JSON.stringify({
+                ...rawW,
+                tournamentId: docId
+            }));
+
+            let wrote = false;
+            if (ctx) {
+                try {
+                    const ref = ctx.fsMod.doc(ctx.db, ...`${WINNERS_COL}/${docId}`.split('/'));
+                    await ctx.fsMod.setDoc(ref, wObj);
+                    wrote = true;
+                } catch (e) {}
+            }
+            if (!wrote && restBase) {
+                try {
+                    const res = await fetch(`${restBase}/${WINNERS_COL}/${encodeURIComponent(docId)}`, {
+                        method: 'PATCH',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ fields: toFirestoreValue(wObj).mapValue.fields })
+                    });
+                    wrote = res.ok;
+                } catch (e) {}
+            }
+
+            const existingIdx = state.winnersHistory.findIndex(
+                x => String(x.tournamentId || '').toUpperCase() === docId
+            );
+            if (existingIdx > -1) {
+                state.winnersHistory[existingIdx] = wObj;
+            } else {
+                state.winnersHistory.unshift(wObj);
+            }
+        }
+        if (state.subView === 'winners') renderWinnersView();
+    }
+
     async function saveTournamentToFirestore(tournamentObj) {
         const cleanObj = JSON.parse(JSON.stringify({
             ...tournamentObj,
@@ -162,27 +216,37 @@
             updatedAt: Date.now()
         }));
 
+        if (cleanObj.status === 'COMPLETED' || cleanObj.championTeamId) {
+            cleanObj.status = 'COMPLETED';
+            if (tournamentObj && typeof tournamentObj === 'object') tournamentObj.status = 'COMPLETED';
+        }
+
         const ctx = await ensureFirestoreContext();
+        let savedOk = false;
         if (ctx) {
             try {
                 const ref = ctx.fsMod.doc(ctx.db, ...`${TOURNAMENTS_COL}/${cleanObj.id}`.split('/'));
                 await ctx.fsMod.setDoc(ref, cleanObj);
-                return true;
+                savedOk = true;
             } catch (e) {}
         }
 
         const restBase = window.FIRESTORE_REST_BASE;
-        if (restBase) {
+        if (!savedOk && restBase) {
             try {
                 const res = await fetch(`${restBase}/${TOURNAMENTS_COL}/${encodeURIComponent(cleanObj.id)}`, {
                     method: 'PATCH',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ fields: toFirestoreValue(cleanObj).mapValue.fields })
                 });
-                return res.ok;
+                savedOk = res.ok;
             } catch (e) {}
         }
-        return false;
+
+        if (Array.isArray(cleanObj.winners) && cleanObj.winners.length > 0) {
+            await syncTournamentWinnersToFirestore(cleanObj);
+        }
+        return savedOk;
     }
 
     function reconcileTournamentBracketState(tournament, opts = {}) {
@@ -822,7 +886,10 @@
         if (state.adminKey && state.adminRole === 'master' && state.adminNewTournamentUnlocked) return false;
         const params = new URLSearchParams(window.location.search);
         if (params.has('torneo') && params.get('torneo')) return true;
-        if (state.activeTournament && state.activeTournament.id) return true;
+        if (state.activeTournament && state.activeTournament.id) {
+            if (state.activeTournament.status === 'COMPLETED' || state.activeTournament.championTeamId) return false;
+            return true;
+        }
         try {
             if (window.localStorage && window.localStorage.getItem('unsc_locked_tournament_id')) return true;
         } catch (e) {}
@@ -1526,7 +1593,30 @@
 
         const winnersRounds = t.bracket.rounds.filter(r => r.bracket === 'WINNERS' || r.bracket === 'GRAND_FINAL');
         const elimRounds = t.bracket.rounds.filter(r => r.bracket === 'ELIMINATION');
-        treeEl.innerHTML = buildSection('WINNERS', winnersRounds) + buildSection('ELIMINATION', elimRounds);
+        const isFinished = t.status === 'COMPLETED' || Boolean(t.championTeamId);
+        const champTeam = t.championTeamId ? getTeamById(t.championTeamId) : null;
+        if (isFinished) {
+            try { window.localStorage?.removeItem('unsc_locked_tournament_id'); } catch (e) {}
+            syncTournamentNavVisibility();
+        }
+        const champBanner = (isFinished && champTeam) ? `
+            <div class="mb-4 p-3 rounded-xl bg-gradient-to-r from-[#c9a255]/20 via-[#e8a938]/15 to-[#c9a255]/20 border border-[#e8a938]/70 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-2.5">
+                    <span class="text-xl">🏆</span>
+                    <div>
+                        <div class="font-orbitron font-bold text-xs text-[#facc15] uppercase tracking-wider">TORNEO FINALIZADO • ${safeHtml(t.name)}</div>
+                        <div class="text-xs text-white font-semibold">Campeón Oficial: <span class="text-[#facc15]">${safeHtml(champTeam.name)}</span> (${(champTeam.players || []).map(p => safeHtml(p.name || p.gamertag)).join(', ')})</div>
+                    </div>
+                </div>
+                <button type="button" data-open-winners-btn="1" class="px-3 py-1.5 rounded-lg bg-[#e8a938] hover:bg-[#facc15] text-black font-orbitron font-bold text-xs shadow transition">
+                    Ver en Winners →
+                </button>
+            </div>` : '';
+        treeEl.innerHTML = champBanner + buildSection('WINNERS', winnersRounds) + buildSection('ELIMINATION', elimRounds);
+
+        treeEl.querySelectorAll('[data-open-winners-btn]').forEach(btn => {
+            btn.onclick = () => setSubView('winners');
+        });
 
         treeEl.querySelectorAll('[data-tac-team]').forEach(el => {
             el.onclick = () => openTacticalModal(el.getAttribute('data-tac-team'), el.getAttribute('data-tac-match'));
@@ -1828,8 +1918,15 @@
         }
         await saveTournamentToFirestore(state.activeTournament);
         toggleModal('trnAdminMatchModal', false);
-        renderBracketView();
-        notify('Llave actualizada y sincronizada.', 'success');
+        if (state.activeTournament.status === 'COMPLETED' || state.activeTournament.championTeamId) {
+            try { window.localStorage?.removeItem('unsc_locked_tournament_id'); } catch (e) {}
+            syncTournamentNavVisibility();
+            renderBracketView();
+            notify(`🏆 ¡Torneo ${state.activeTournament.name} finalizado! Campeón conectado automáticamente a Winners.`, 'success');
+        } else {
+            renderBracketView();
+            notify('Llave actualizada y sincronizada.', 'success');
+        }
     }
 
     function renderWinnersView() {
@@ -1853,7 +1950,7 @@
             const mvpName = String(w.mvpGamertag || '').trim();
             const mvpVotes = Number(w.mvpVotes) || 0;
             const mvpBadge = mvpName
-                ? `<div class="mt-2 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded bg-amber-400/20 border border-amber-400/60 text-amber-200 font-orbitron font-bold text-[10px] tracking-wide">⭐ MVP: ${escapeHtml(mvpName)}${mvpVotes > 0 ? ` (${mvpVotes} ${mvpVotes === 1 ? 'voto' : 'votos'})` : ''}</div>`
+                ? `<div class="mt-2 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded bg-amber-400/20 border border-amber-400/60 text-amber-200 font-orbitron font-bold text-[10px] tracking-wide">⭐ MVP: ${safeHtml(mvpName)}${mvpVotes > 0 ? ` (${mvpVotes} ${mvpVotes === 1 ? 'voto' : 'votos'})` : ''}</div>`
                 : '';
             return `
             <div class="hcs-winner-row grid grid-cols-12 items-stretch">
