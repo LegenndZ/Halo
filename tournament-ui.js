@@ -333,24 +333,31 @@
         }, () => {});
     }
 
-    async function subscribeWinnersRealtime() {
-        if (state.unsubWinners) return;
+    const WINNERS_CACHE_TTL_MS = 5 * 60 * 1000;
+
+    async function subscribeWinnersRealtime(force = false) {
+        const now = Date.now();
+        if (!force && state.winnersFetchedAt && (now - state.winnersFetchedAt < WINNERS_CACHE_TTL_MS) && state.winnersHistory.length > 0) {
+            if (state.subView === 'winners') renderWinnersView();
+            return;
+        }
+        state.winnersFetchedAt = now;
+
         const ctx = await ensureFirestoreContext();
         if (ctx) {
             try {
                 const colRef = ctx.fsMod.collection(ctx.db, ...WINNERS_COL.split('/'));
-                state.unsubWinners = ctx.fsMod.onSnapshot(colRef, (snap) => {
-                    const list = [];
-                    snap.forEach(docSnap => {
-                        const d = docSnap.data();
-                        if (Array.isArray(d.entries)) list.push(...d.entries);
-                        else if (d.teamName) list.push(d);
-                    });
-                    if (list.length) {
-                        state.winnersHistory = list;
-                        if (state.subView === 'winners') renderWinnersView();
-                    }
-                }, () => {});
+                const snap = await ctx.fsMod.getDocs(colRef);
+                const list = [];
+                snap.forEach(docSnap => {
+                    const d = docSnap.data();
+                    if (Array.isArray(d.entries)) list.push(...d.entries);
+                    else if (d.teamName) list.push(d);
+                });
+                if (list.length) {
+                    state.winnersHistory = list;
+                    if (state.subView === 'winners') renderWinnersView();
+                }
                 return;
             } catch (e) {}
         }
@@ -366,7 +373,10 @@
                         if (d && Array.isArray(d.entries)) list.push(...d.entries);
                         else if (d && d.teamName) list.push(d);
                     });
-                    if (list.length) state.winnersHistory = list;
+                    if (list.length) {
+                        state.winnersHistory = list;
+                        if (state.subView === 'winners') renderWinnersView();
+                    }
                 }
             } catch (e) {}
         }
@@ -1982,6 +1992,8 @@
         if (state.parceroSyncInFlight || document.hidden) return;
         const overlay = document.getElementById('tournamentModuleOverlay');
         if (!overlay || overlay.classList.contains('hidden')) return;
+        if (!state.activeTournament || !state.activeTournament.id) return;
+        if (state.activeTournament.status === 'COMPLETED' || state.activeTournament.championTeamId) return;
         state.parceroSyncInFlight = true;
         try {
             const res = await fetch('/api/parcero-sync', {
@@ -2009,7 +2021,7 @@
     function startVercelParceroSyncLoop() {
         if (state.parceroSyncTimer) return;
         runVercelParceroSyncTick();
-        state.parceroSyncTimer = setInterval(runVercelParceroSyncTick, 20000);
+        state.parceroSyncTimer = setInterval(runVercelParceroSyncTick, 45000);
     }
 
     function stopVercelParceroSyncLoop() {
@@ -2061,7 +2073,9 @@
             if (loaded && loaded.status !== 'CANCELLED') {
                 state.activeTournament = loaded;
                 document.getElementById('trnTopBadge').textContent = `${loaded.id} • ${loaded.teams.length} Equipos`;
-                subscribeTournamentRealtime(loaded.id);
+                if (loaded.status !== 'COMPLETED' && !loaded.championTeamId) {
+                    subscribeTournamentRealtime(loaded.id);
+                }
             } else {
                 healedCancelled = true;
                 try {
@@ -2130,6 +2144,14 @@
                 window.history.replaceState({}, '', window.location.pathname);
             }
         } catch (e) {}
+        if (state.unsubTournament) {
+            try { state.unsubTournament(); } catch (e) {}
+            state.unsubTournament = null;
+        }
+        if (state.unsubWinners) {
+            try { state.unsubWinners(); } catch (e) {}
+            state.unsubWinners = null;
+        }
         stopVercelParceroSyncLoop();
         const overlay = document.getElementById('tournamentModuleOverlay');
         if (overlay) overlay.classList.add('hidden');

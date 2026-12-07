@@ -16,6 +16,8 @@ const TOURNAMENT_WINNERS_COL_URL = `${FIRESTORE_BASE}/tournamentWinners`;
 const TOURNAMENT_MVPS_DOC_URL = `${FIRESTORE_BASE}/communityHubData/tournamentMvps`;
 const MAX_ENTRIES = 250;
 const DEDUP_WINDOW_MS = 10 * 60 * 1000;
+const HOF_GET_TTL_MS = 30000;
+let hofPublicCache = { at: 0, payload: null };
 
 function toFirestoreValue(val) {
     if (val === null || val === undefined) return { nullValue: null };
@@ -245,16 +247,28 @@ export default async function handler(req, res) {
             if (wantsPending && !verifyMasterAdminKey(req)) {
                 return res.status(401).json({ ok: false, error: 'Acceso de administrador no autorizado.' });
             }
+            const nowMs = Date.now();
+            if (!wantsPending && hofPublicCache.payload && (nowMs - hofPublicCache.at < HOF_GET_TTL_MS)) {
+                res.setHeader('Cache-Control', 'public, s-maxage=30, stale-while-revalidate=120');
+                return res.status(200).json(hofPublicCache.payload);
+            }
             const [board, tournamentHall] = await Promise.all([
                 readHofBoard(),
                 readTournamentHallData()
             ]);
-            return res.status(200).json(formatResponse(board.entries, wantsPending, tournamentHall));
+            const payload = formatResponse(board.entries, wantsPending, tournamentHall);
+            if (!wantsPending) {
+                hofPublicCache = { at: nowMs, payload };
+                res.setHeader('Cache-Control', 'public, s-maxage=30, stale-while-revalidate=120');
+            }
+            return res.status(200).json(payload);
         }
 
         if (req.method !== 'POST') {
             return res.status(405).json({ ok: false, error: 'Método no permitido' });
         }
+
+        hofPublicCache.at = 0;
 
         const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
         const action = String(body.action || '').trim();

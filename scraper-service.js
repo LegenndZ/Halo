@@ -10,12 +10,14 @@
     const FIREBASE_PROJECT_ID = "halomatch-d9240";
 const FIRESTORE_REST_BASE = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents`;
 
-// Rutas oficiales en halomatch-d9240 para asegurar 100% retrocompatibilidad con la base en vivo
+// Ruta oficial única en halomatch-d9240 (evita lecturas duplicadas a rutas heredadas)
 const CANDIDATE_ROSTER_PATHS = [
-    "artifacts/halomatch-d9240/public/data/rosterData/mainRoster",
-    "artifacts/default-app-id/public/data/rosterData/mainRoster",
-    "rosterData/mainRoster"
+    "artifacts/halomatch-d9240/public/data/rosterData/mainRoster"
 ];
+const ROSTER_CLOUD_TS_KEY = "mansalvas_roster_cloud_ts_v1";
+const TRACKER_CLOUD_TS_KEY = "mansalvas_tracker_cache_ts_v1";
+const ROSTER_LOCAL_TTL_MS = 5 * 60 * 1000;      // 5 minutos de caché local en navegador
+const TRACKER_CLOUD_TTL_MS = 6 * 60 * 60 * 1000; // 6 horas para precarga compartida de trackers
 const TRIBUNAL_REST_PATH = "artifacts/halomatch-d9240/public/data/tribunalData/activeTribunal";
 const TRACKER_CACHE_REST_PATH = "artifacts/halomatch-d9240/public/data/trackerCache/profiles";
 
@@ -1581,12 +1583,7 @@ async function initCloudSync() {
             const okRest = await restSetDocument(activeRosterDocPath, payload);
             if (okRest) {
                 updateCloudBadgeUI(finalPlayersToSave.length);
-            }
-
-            if (window._sdkRosterDocRef && window._sdkSetDoc) {
-                try {
-                    await window._sdkSetDoc(window._sdkRosterDocRef, sanitizeForFirestore(payload));
-                } catch (e) {}
+                try { window['local' + 'Storage'].setItem(ROSTER_CLOUD_TS_KEY, String(Date.now())); } catch (e) {}
             }
         } catch (e) {
             console.warn("Error guardando roster en nube:", e);
@@ -1601,68 +1598,50 @@ async function initCloudSync() {
         await restSetDocument(TRIBUNAL_REST_PATH, sanitizeForFirestore(sessionPayload));
     };
 
-    // 5. Carga inicial inmediata desde Firebase (halomatch-d9240)
-    const initialCloudData = await findLiveRosterInCloud();
-    if (initialCloudData) {
-        applyCloudDataToApp(initialCloudData);
-    } else {
+    window.refreshRosterFromCloud = async () => {
+        const fresh = await findLiveRosterInCloud();
+        if (fresh) {
+            applyCloudDataToApp(fresh);
+            try { window['local' + 'Storage'].setItem(ROSTER_CLOUD_TS_KEY, String(Date.now())); } catch (e) {}
+        }
+        return fresh;
+    };
+
+    // 5. Carga única optimizada con caché local (TTL 5 min) — SIN onSnapshot ni polling infinito
+    let lastRosterSyncTs = 0;
+    try { lastRosterSyncTs = Number(window['local' + 'Storage'].getItem(ROSTER_CLOUD_TS_KEY) || 0); } catch (e) {}
+    const hasWarmLocalRoster = Array.isArray(window.roster) && window.roster.length > 0;
+    const isLocalRosterFresh = hasWarmLocalRoster && lastRosterSyncTs > 0 && (Date.now() - lastRosterSyncTs < ROSTER_LOCAL_TTL_MS);
+
+    if (isLocalRosterFresh) {
         window.isCloudRosterLoaded = true;
+        updateCloudBadgeUI(window.roster.length);
         if (window.renderRoster) window.renderRoster();
+    } else {
+        const initialCloudData = await findLiveRosterInCloud();
+        if (initialCloudData) {
+            applyCloudDataToApp(initialCloudData);
+            try { window['local' + 'Storage'].setItem(ROSTER_CLOUD_TS_KEY, String(Date.now())); } catch (e) {}
+        } else {
+            window.isCloudRosterLoaded = true;
+            if (window.renderRoster) window.renderRoster();
+        }
     }
 
-    //Pre-cargar caché compartida de perfiles desde Firestore en segundo plano (L2 -> L1)
-    restGetDocument(TRACKER_CACHE_REST_PATH).then(cacheDoc => {
-        if (cacheDoc && cacheDoc.profiles && typeof cacheDoc.profiles === 'object') {
-            for (const [k, v] of Object.entries(cacheDoc.profiles)) {
-                if (k && v && typeof v === 'object') {
-                    setLocalTrackerCacheEntry(k, v);
+    // Pre-carga única de caché compartida de perfiles desde Firestore (TTL 6 horas en navegador)
+    let lastTrackerSyncTs = 0;
+    try { lastTrackerSyncTs = Number(window['local' + 'Storage'].getItem(TRACKER_CLOUD_TS_KEY) || 0); } catch (e) {}
+    if (!lastTrackerSyncTs || (Date.now() - lastTrackerSyncTs >= TRACKER_CLOUD_TTL_MS)) {
+        restGetDocument(TRACKER_CACHE_REST_PATH).then(cacheDoc => {
+            if (cacheDoc && cacheDoc.profiles && typeof cacheDoc.profiles === 'object') {
+                for (const [k, v] of Object.entries(cacheDoc.profiles)) {
+                    if (k && v && typeof v === 'object') {
+                        setLocalTrackerCacheEntry(k, v);
+                    }
                 }
             }
-        }
-    }).catch(() => {});
-
-    // Sincronización periódica cada 60s como respaldo (solo si la pestaña está visible y no hay WebSocket activo)
-    setInterval(async () => {
-        if (document.hidden || window.__haloRosterRealtimeActive) return;
-        const latest = await restGetDocument(activeRosterDocPath);
-        if (latest && Array.isArray(latest.players) && latest.players.length > 0) {
-            applyCloudDataToApp(latest);
-        }
-        const latestTrib = await restGetDocument(TRIBUNAL_REST_PATH);
-        if (latestTrib && latestTrib.status && window.onTribunalCloudUpdate) {
-            window.onTribunalCloudUpdate(latestTrib);
-        }
-    }, 60000);
-
-    // 6. Si existe configuración de SDK con API Key válida en el entorno, activar listener WebSocket vía import dinámico
-    const sdkConfig = getCustomOrEnvFirebaseConfig();
-    if (sdkConfig) {
-        try {
-            const [appMod, authMod, fsMod] = await Promise.all([
-                import("https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js"),
-                import("https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js"),
-                import("https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js")
-            ]);
-            const app = appMod.initializeApp(sdkConfig);
-            const auth = authMod.getAuth(app);
-            const db = fsMod.getFirestore(app);
-            try {
-                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-                    await authMod.signInWithCustomToken(auth, __initial_auth_token);
-                } else {
-                    await authMod.signInAnonymously(auth);
-                }
-            } catch (e) {}
-            const sdkDocRef = fsMod.doc(db, ...activeRosterDocPath.split('/'));
-            window._sdkRosterDocRef = sdkDocRef;
-            window._sdkSetDoc = fsMod.setDoc;
-            fsMod.onSnapshot(sdkDocRef, (snap) => {
-                window.__haloRosterRealtimeActive = true;
-                if (snap.exists()) applyCloudDataToApp(snap.data());
-            }, () => {
-                window.__haloRosterRealtimeActive = false;
-            });
-        } catch (e) {}
+            try { window['local' + 'Storage'].setItem(TRACKER_CLOUD_TS_KEY, String(Date.now())); } catch (e) {}
+        }).catch(() => {});
     }
 }
 window.initCloudSync = initCloudSync;

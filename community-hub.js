@@ -166,10 +166,33 @@
     // ========================================================================
     // CARGA INICIAL
     // ========================================================================
-    async function loadInitialData() {
+    const HUB_CACHE_KEY = 'halomatch_hub_cache_v1';
+    const HUB_CACHE_TTL_MS = 2 * 60 * 1000;
+
+    function readWarmHubCache() {
+        try {
+            const raw = window.sessionStorage?.getItem(HUB_CACHE_KEY);
+            if (!raw) return null;
+            const parsed = JSON.parse(raw);
+            if (parsed && parsed.at && (Date.now() - parsed.at < HUB_CACHE_TTL_MS) && parsed.data) {
+                return parsed.data;
+            }
+        } catch (e) {}
+        return null;
+    }
+
+    function writeWarmHubCache(data) {
+        if (!data || !data.ok) return;
+        try {
+            window.sessionStorage?.setItem(HUB_CACHE_KEY, JSON.stringify({ at: Date.now(), data }));
+        } catch (e) {}
+    }
+
+    async function loadInitialData(forceRefresh = false) {
+        const cachedHub = !forceRefresh ? readWarmHubCache() : null;
         const [authRes, hubRes] = await Promise.allSettled([
             apiJson('/api/auth-google', { method: 'GET' }),
-            apiJson('/api/community-hub', { method: 'GET' })
+            cachedHub ? Promise.resolve({ ok: true, data: cachedHub }) : apiJson('/api/community-hub', { method: 'GET' })
         ]);
 
         if (authRes.status === 'fulfilled' && authRes.value?.data) {
@@ -177,6 +200,7 @@
         }
         state.authLoaded = true;
         if (hubRes.status === 'fulfilled' && hubRes.value?.data) {
+            if (!cachedHub) writeWarmHubCache(hubRes.value.data);
             applyHubPayload(hubRes.value.data);
         }
 
@@ -2532,8 +2556,12 @@ ${Array.isArray(latest.teamEagle) && latest.teamEagle.length ? `> 🔵 **Equipo 
     }
 
     async function refreshHubOnly() {
+        try { window.sessionStorage?.removeItem(HUB_CACHE_KEY); } catch (e) {}
         const { ok, data } = await apiJson('/api/community-hub', { method: 'GET' });
-        if (ok && data) applyHubPayload(data);
+        if (ok && data) {
+            writeWarmHubCache(data);
+            applyHubPayload(data);
+        }
     }
 
     // ========================================================================

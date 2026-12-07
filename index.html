@@ -2378,7 +2378,7 @@
     <script src="ai-coach.js"></script>
     <script src="map-lottery-engine.js"></script>
     <script src="tournament-engine.js?v=20261207win"></script>
-    <script src="tournament-ui.js?v=20261207win"></script>
+    <script src="tournament-ui.js?v=20261207spark"></script>
 
     <!-- ========================================================= -->
     <!-- LÓGICA PRINCIPAL DE LA APLICACIÓN                         -->
@@ -4124,7 +4124,7 @@
             const pill = document.getElementById('adminTrailerStatusPill');
             if (!sw || !lbl || !pill || !window.HaloTorneoPromo) return;
 
-            const cfg = await window.HaloTorneoPromo.getPromoConfig();
+            const cfg = await window.HaloTorneoPromo.getPromoConfig(true);
             const active = window.HaloTorneoPromo.isPromoActive(cfg);
             sw.setAttribute('aria-checked', active ? 'true' : 'false');
             sw.dataset.promoMode = cfg.mode || 'auto';
@@ -5723,12 +5723,30 @@
                 return { mode, startAt, durationDays, updatedAt };
             }
 
-            async function getPromoConfig() {
+            const PROMO_CACHE_KEY = 'halomatch_promo_cfg_v1';
+            const PROMO_CACHE_TTL_MS = 10 * 60 * 1000;
+
+            async function getPromoConfig(forceFresh = false) {
+                if (!forceFresh) {
+                    try {
+                        const raw = window.sessionStorage?.getItem(PROMO_CACHE_KEY);
+                        if (raw) {
+                            const parsed = JSON.parse(raw);
+                            if (parsed && parsed.at && (Date.now() - parsed.at < PROMO_CACHE_TTL_MS) && parsed.cfg) {
+                                return parsed.cfg;
+                            }
+                        }
+                    } catch (e) {}
+                }
                 try {
                     const res = await fetch(`${PROMO_DOC_URL}?t=${Date.now()}`, { cache: 'no-store' });
                     if (res.ok) {
                         const doc = await res.json();
-                        if (doc && doc.fields) return parsePromoDoc(doc);
+                        if (doc && doc.fields) {
+                            const cfg = parsePromoDoc(doc);
+                            try { window.sessionStorage?.setItem(PROMO_CACHE_KEY, JSON.stringify({ at: Date.now(), cfg })); } catch (e) {}
+                            return cfg;
+                        }
                     }
                 } catch (e) {}
                 return { mode: 'auto', startAt: DEFAULT_START_AT, durationDays: 3, updatedAt: 0 };
@@ -5745,6 +5763,7 @@
             }
 
             async function setPromoMode(mode, adminKey) {
+                try { window.sessionStorage?.removeItem(PROMO_CACHE_KEY); } catch (e) {}
                 const now = Date.now();
                 const payload = {
                     mode,
@@ -5885,11 +5904,11 @@
     <!-- ========================================================= -->
     <!-- MÓDULO COMUNIDAD: PASE SPARTAN, LOBBY, TEMPORADA Y CLIPS  -->
     <!-- ========================================================= -->
-    <script src="community-hub.js?v=20261205b"></script>
+    <script src="community-hub.js?v=20261207spark"></script>
 
     <!-- ========================================================= -->
     <!-- MÓDULO V2: ESCÁNER TELEMETRÍA TRIPLE + FIREBASE CLOUD     -->
     <!-- ========================================================= -->
-    <script type="module" src="scraper-service.js?v=20261206safe"></script>
+    <script type="module" src="scraper-service.js?v=20261207spark"></script>
 </body>
 </html>

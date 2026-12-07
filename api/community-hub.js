@@ -32,6 +32,8 @@ const DEFAULT_LOBBY_TIME = '8:30 PM';
 const MAX_MATCHES_PER_MONTH = 200;
 const MAX_GENERATED_MATCHES = 100;
 const MAX_CLIPS = 100;
+const PUBLIC_GET_TTL_MS = 20000;
+let publicGetCache = { at: 0, data: null };
 
 function toFirestoreValue(val) {
     if (val === null || val === undefined) return { nullValue: null };
@@ -712,35 +714,51 @@ export default async function handler(req, res) {
                 });
             }
 
-            const [rawLobby, rawSeason, rawClipsDoc] = await Promise.all([
-                readDoc(LOBBY_DOC_URL),
-                readDoc(SEASON_DOC_URL),
-                readDoc(CLIPS_DOC_URL)
-            ]);
+            let cached = publicGetCache.data;
+            const cacheFresh = cached && (now - publicGetCache.at < PUBLIC_GET_TTL_MS) && cached.todayCO === todayCO && cached.monthKey === monthKey;
+            if (!cacheFresh) {
+                const [rawLobby, rawSeason, rawClipsDoc] = await Promise.all([
+                    readDoc(LOBBY_DOC_URL),
+                    readDoc(SEASON_DOC_URL),
+                    readDoc(CLIPS_DOC_URL)
+                ]);
 
-            const { lobby: tonightLobby, resetNeeded } = normalizeLobby(rawLobby, todayCO);
-            const { season, rolledOver } = normalizeSeason(rawSeason, monthKey);
+                const { lobby: tonightLobby, resetNeeded } = normalizeLobby(rawLobby, todayCO);
+                const { season, rolledOver } = normalizeSeason(rawSeason, monthKey);
 
-            // Persistir reinicios automáticos si cambió el día o el mes
-            const persistOps = [];
-            if (resetNeeded) persistOps.push(writeDoc(LOBBY_DOC_URL, tonightLobby));
-            if (rolledOver) persistOps.push(writeDoc(SEASON_DOC_URL, season));
-            if (persistOps.length > 0) {
-                await Promise.allSettled(persistOps);
+                // Persistir reinicios automáticos si cambió el día o el mes
+                const persistOps = [];
+                if (resetNeeded) persistOps.push(writeDoc(LOBBY_DOC_URL, tonightLobby));
+                if (rolledOver) persistOps.push(writeDoc(SEASON_DOC_URL, season));
+                if (persistOps.length > 0) {
+                    await Promise.allSettled(persistOps);
+                }
+
+                const analytics = computeSeasonAnalytics(season);
+                cached = {
+                    todayCO,
+                    monthKey,
+                    tonightLobby,
+                    analytics,
+                    rawClips: rawClipsDoc?.clips || []
+                };
+                publicGetCache = { at: now, data: cached };
             }
 
-            const analytics = computeSeasonAnalytics(season);
-            const clips = sanitizeClipsForResponse(rawClipsDoc?.clips, voterKey);
+            if (!sessionUser || !sessionUser.uid) {
+                res.setHeader('Cache-Control', 'public, s-maxage=30, stale-while-revalidate=120');
+            }
+            const clips = sanitizeClipsForResponse(cached.rawClips, voterKey);
 
             return res.status(200).json({
                 ok: true,
-                todayCO,
-                monthKey,
-                tonightLobby,
-                seasonTop3: analytics.seasonTop3,
-                allSeasonPlayers: analytics.allSeasonPlayers,
-                rivalriesByPlayer: analytics.rivalriesByPlayer,
-                recentMatches: analytics.recentMatches,
+                todayCO: cached.todayCO,
+                monthKey: cached.monthKey,
+                tonightLobby: cached.tonightLobby,
+                seasonTop3: cached.analytics.seasonTop3,
+                allSeasonPlayers: cached.analytics.allSeasonPlayers,
+                rivalriesByPlayer: cached.analytics.rivalriesByPlayer,
+                recentMatches: cached.analytics.recentMatches,
                 clips
             });
         }
@@ -748,6 +766,8 @@ export default async function handler(req, res) {
         if (req.method !== 'POST') {
             return res.status(405).json({ ok: false, error: 'Método no permitido.' });
         }
+
+        publicGetCache.at = 0;
 
         const clientIp = extractClientIp(req);
         let body = {};
