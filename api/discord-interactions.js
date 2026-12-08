@@ -365,6 +365,84 @@ function buildConfirmationButtons(trnId, matchId) {
     ];
 }
 
+function countUniqueTournamentPlayers(tournament) {
+    const seen = new Set();
+    const teams = Array.isArray(tournament?.teams) ? tournament.teams : [];
+    for (const t of teams) {
+        for (const p of (Array.isArray(t?.players) ? t.players : [])) {
+            const k = String(p?.name || p?.gamertag || '').trim().toLowerCase();
+            if (k) seen.add(k);
+        }
+    }
+    const extra = Array.isArray(tournament?.registeredPlayers) ? tournament.registeredPlayers : [];
+    for (const p of extra) {
+        const k = String(typeof p === 'string' ? p : (p?.gamertag || p?.name || '')).trim().toLowerCase();
+        if (k) seen.add(k);
+    }
+    return seen;
+}
+
+async function handleJoinTournament(res, { trnId, userId, userGamertags }) {
+    const gt = userGamertags[userId];
+    if (!gt) {
+        return openLinkModalResp(res, trnId || 'ACTIVE');
+    }
+    const tournament = await findTournamentSmart(trnId);
+    if (!tournament) {
+        return ephemeralResp(res, {
+            content: `⚠️ No encontré ningún torneo activo${trnId && trnId !== 'ACTIVE' ? ` (**${trnId}**)` : ''} en Firebase.`
+        });
+    }
+    const tid = String(tournament.id || '').toUpperCase();
+    const planType = String(tournament.planType || 'casual').toLowerCase();
+    const planMap = (TEngine && TEngine.ARENA_PASS_PLANS) || {};
+    const planCfg = planMap[planType] || { name: 'Casual', maxPlayers: 16 };
+    const maxPlayers = Number(tournament.maxPlayers || planCfg.maxPlayers || 16);
+    const isDeluxe = planType === 'deluxe' || maxPlayers >= 999;
+    const capLabel = isDeluxe ? '+100 (Pass Deluxe)' : String(maxPlayers);
+
+    const seen = countUniqueTournamentPlayers(tournament);
+    const gtKey = String(gt).trim().toLowerCase();
+    if (seen.has(gtKey)) {
+        return ephemeralResp(res, {
+            content: `✅ **${gt}** ya estás inscrito en **${tournament.name}** (**${tid}**) · Cupo: **${seen.size}/${capLabel}**.`
+        });
+    }
+
+    if (!isDeluxe && seen.size >= maxPlayers) {
+        const nextCfg = planType === 'casual'
+            ? (planMap.pro || { name: 'Pass Pro', priceCop: 50000, maxPlayers: 60 })
+            : (planType === 'pro'
+                ? (planMap.legends || { name: 'Pass Legends', priceCop: 80000, maxPlayers: 100 })
+                : (planMap.deluxe || { name: 'Pass Deluxe', priceCop: 100000, maxPlayers: 999 }));
+        const basePrice = Number(nextCfg.priceCop || 80000);
+        const wompiPrice = Math.round(basePrice * 1.05);
+        const msg = [
+            `Hola, quiero ampliar el cupo del torneo "${tournament.name}" (ID: ${tid}) que llegó a ${seen.size}/${maxPlayers} jugadores a ${nextCfg.name}.`,
+            `Valor del pase: $${basePrice.toLocaleString('es-CO')} COP.`,
+            `Solicitud de pago a la Llave @3105643224.`,
+            `Nota: Si se paga por Wompi aplica un 5% adicional de comisión por la plataforma (Total Wompi: $${wompiPrice.toLocaleString('es-CO')} COP).`
+        ].join(' ');
+        const waUrl = `https://wa.me/573105643224?text=${encodeURIComponent(msg)}`;
+        return ephemeralResp(res, {
+            content: [
+                `🔒 **Cupo lleno (${seen.size}/${maxPlayers})** en **${tournament.name}** (\`${tid}\`).`,
+                `El pase actual (**${planCfg.name}**) no permite más jugadores.`,
+                `📲 Solicita la ampliación de tu Pass por WhatsApp: ${waUrl}`
+            ].join('\n')
+        });
+    }
+
+    if (!Array.isArray(tournament.registeredPlayers)) tournament.registeredPlayers = [];
+    tournament.registeredPlayers.push(gt);
+    tournament.updatedAt = Date.now();
+    await firestorePatchDoc(`tournaments/${encodeURIComponent(tid)}`, tournament);
+
+    return ephemeralResp(res, {
+        content: `✅ ¡Inscripción confirmada para **${gt}** en **${tournament.name}** (\`${tid}\`)! Jugadores inscritos: **${seen.size + 1}/${capLabel}**.`
+    });
+}
+
 async function handleReportMenu(res, { trnId, userId, userGamertags }) {
     const gt = userGamertags[userId];
     if (!gt) {
@@ -541,6 +619,10 @@ export default async function handler(req, res) {
             const trnOpt = String(getOpt('torneo') || 'ACTIVE').trim().toUpperCase();
             return handleReportMenu(res, { trnId: trnOpt, userId, userGamertags });
         }
+        if (cmdName === 'inscribirse') {
+            const trnOpt = String(getOpt('torneo') || 'ACTIVE').trim().toUpperCase();
+            return handleJoinTournament(res, { trnId: trnOpt, userId, userGamertags });
+        }
         if (cmdName === 'hola') {
             const activeTrn = await findTournamentSmart('');
             const tid = activeTrn ? activeTrn.id : 'ACTIVE';
@@ -550,15 +632,16 @@ export default async function handler(req, res) {
             return ephemeralResp(res, {
                 content: [
                     '¡Buenas sosito, buena por saludar! 🫡 Ante todo los modales.',
-                    'Mire, aquí le paso la información para que vincule su Gamertag, reporte su marcador o mire el Bracket en vivo:',
+                    'Mire, aquí le paso la información para que vincule su Gamertag, se inscriba al torneo, reporte su marcador o mire el Bracket en vivo:',
                     `🔗 **Ver Bracket:** ${bracketUrl}`,
                     'Toque los botones de acá abajo y hagámosle pues 👇'
                 ].join('\n'),
                 components: [{
                     type: 1,
                     components: [
-                        { type: 2, style: 1, label: '🔗 Vincular Gamertag', custom_id: `parcero_link:${tid}` },
-                        { type: 2, style: 3, label: '🎯 Reportar Resultado', custom_id: `parcero_report:${tid}` }
+                        { type: 2, style: 2, label: '🔗 Vincular Gamertag', custom_id: `parcero_link:${tid}` },
+                        { type: 2, style: 3, label: '📝 Inscribirme', custom_id: `parcero_join:${tid}` },
+                        { type: 2, style: 1, label: '🎯 Reportar Resultado', custom_id: `parcero_report:${tid}` }
                     ]
                 }]
             });
@@ -661,6 +744,10 @@ export default async function handler(req, res) {
 
         if (actionType === 'parcero_link') {
             return openLinkModalResp(res, parts[1] || 'ACTIVE');
+        }
+
+        if (actionType === 'parcero_join') {
+            return handleJoinTournament(res, { trnId: parts[1] || 'ACTIVE', userId, userGamertags });
         }
 
         if (actionType === 'parcero_report') {

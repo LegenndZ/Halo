@@ -1780,6 +1780,143 @@
                 border-color: rgba(201, 162, 85, 0.45);
             }
         }
+        /* === ARENA PASS DESIGN SYSTEM (EMIL KOWALSKI UI POLISH) === */
+        .ap-card {
+            position: relative;
+            overflow: hidden;
+            background: linear-gradient(180deg, rgba(21, 27, 39, 0.96) 0%, rgba(10, 13, 20, 0.98) 100%);
+            border: 1px solid rgba(71, 85, 105, 0.55);
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 4px 14px rgba(0, 0, 0, 0.35);
+            transition: transform 150ms var(--ek-ease-out), border-color 180ms ease, box-shadow 200ms var(--ek-ease-out), background-color 180ms ease;
+            will-change: transform;
+        }
+        .ap-card:active {
+            transform: scale(0.975);
+            transition-duration: 110ms;
+        }
+        @media (hover: hover) and (pointer: fine) {
+            .ap-card:hover {
+                transform: translateY(-2px);
+                border-color: rgba(148, 163, 184, 0.65);
+                box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 10px 24px -6px rgba(0, 0, 0, 0.55);
+            }
+        }
+        .ap-card[data-selected="true"]::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            opacity: 1;
+        }
+        .ap-card-pro[data-selected="true"] {
+            border-color: rgba(34, 211, 238, 0.9);
+            box-shadow: inset 0 1px 0 rgba(165, 243, 252, 0.28), 0 0 0 1px rgba(34, 211, 238, 0.3), 0 12px 26px -10px rgba(6, 182, 212, 0.45);
+        }
+        .ap-card-pro[data-selected="true"]::before {
+            background: radial-gradient(120% 85% at 50% 0%, rgba(6, 182, 212, 0.2) 0%, transparent 70%);
+        }
+        .ap-card-legends[data-selected="true"] {
+            border-color: rgba(250, 204, 21, 0.9);
+            box-shadow: inset 0 1px 0 rgba(254, 240, 138, 0.28), 0 0 0 1px rgba(250, 204, 21, 0.3), 0 12px 26px -10px rgba(245, 158, 11, 0.42);
+        }
+        .ap-card-legends[data-selected="true"]::before {
+            background: radial-gradient(120% 85% at 50% 0%, rgba(245, 158, 11, 0.2) 0%, transparent 70%);
+        }
+        .ap-card-deluxe[data-selected="true"] {
+            border-color: rgba(232, 121, 249, 0.92);
+            box-shadow: inset 0 1px 0 rgba(245, 208, 254, 0.3), 0 0 0 1px rgba(232, 121, 249, 0.32), 0 12px 26px -10px rgba(217, 70, 239, 0.48);
+        }
+        .ap-card-deluxe[data-selected="true"]::before {
+            background: radial-gradient(120% 85% at 50% 0%, rgba(217, 70, 239, 0.22) 0%, transparent 70%);
+        }
+        .ap-check-dot {
+            width: 18px;
+            height: 18px;
+            border-radius: 9999px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border: 1px solid rgba(148, 163, 184, 0.4);
+            background: rgba(15, 23, 42, 0.8);
+            color: transparent;
+            transform: scale(0.92);
+            transition: transform 160ms var(--ek-ease-out), background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+        }
+        .ap-card[data-selected="true"] .ap-check-dot {
+            transform: scale(1);
+            color: #0b0d10;
+        }
+        .ap-card-pro[data-selected="true"] .ap-check-dot {
+            background: #22d3ee;
+            border-color: #67e8f9;
+        }
+        .ap-card-legends[data-selected="true"] .ap-check-dot {
+            background: #facc15;
+            border-color: #fef08a;
+        }
+        .ap-card-deluxe[data-selected="true"] .ap-check-dot {
+            background: #e879f9;
+            border-color: #f5d0fe;
+        }
+        .ap-cap-pill {
+            white-space: nowrap;
+            font-variant-numeric: tabular-nums;
+            letter-spacing: 0.04em;
+        }
+        .ap-pin-panel {
+            background: linear-gradient(180deg, rgba(11, 23, 42, 0.96) 0%, rgba(7, 13, 24, 0.98) 100%);
+            border: 1px solid rgba(34, 211, 238, 0.35);
+            box-shadow: inset 0 1px 0 rgba(165, 243, 252, 0.12), 0 8px 20px rgba(0, 0, 0, 0.38);
+        }
+        .ap-cta-wa {
+            background: linear-gradient(180deg, #34d399 0%, #10b981 100%);
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 4px 12px rgba(16, 185, 129, 0.28);
+            transition: transform 140ms var(--ek-ease-out), filter 150ms ease, box-shadow 160ms ease;
+            will-change: transform;
+        }
+        .ap-cta-wa:active {
+            transform: scale(0.97);
+        }
+        @media (hover: hover) and (pointer: fine) {
+            .ap-cta-wa:hover {
+                filter: brightness(1.06);
+                box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 6px 18px rgba(16, 185, 129, 0.4);
+            }
+        }
+        .ap-morph-text {
+            transition: filter 150ms var(--ek-ease-out), opacity 150ms var(--ek-ease-out);
+        }
+        .ap-morph-text.ap-morphing {
+            filter: blur(2px);
+            opacity: 0.65;
+        }
+        .ap-modal-backdrop {
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 160ms var(--ek-ease-out);
+        }
+        .ap-modal-backdrop[data-open="true"] {
+            opacity: 1;
+            pointer-events: auto;
+            transition: opacity 210ms var(--ek-ease-out);
+        }
+        .ap-modal-panel {
+            opacity: 0;
+            transform: scale(0.95) translateY(8px);
+            transition: transform 160ms var(--ek-ease-out), opacity 150ms var(--ek-ease-out);
+        }
+        .ap-modal-backdrop[data-open="true"] .ap-modal-panel {
+            opacity: 1;
+            transform: scale(1) translateY(0);
+            transition: transform 220ms var(--ek-ease-out), opacity 200ms var(--ek-ease-out);
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .ap-card, .ap-card:hover, .ap-card:active, .ap-check-dot, .ap-cta-wa, .ap-morph-text, .ap-modal-panel {
+                transition-property: opacity, border-color, background-color;
+                transform: none !important;
+                filter: none !important;
+            }
+        }
         .ek-modal-backdrop {
             opacity: 0;
             pointer-events: none;
@@ -2059,10 +2196,89 @@
                     </div>
                 </section>
 
-                <!-- Pie informativo: separación del código temporal de 6 dígitos del Bracket -->
+                <!-- MÓDULO 5: ARENA PASS & GESTIÓN DE TORNEOS EN CURSO -->
+                <section id="adminArenaPassSection" class="ek-card ek-stagger rounded-xl bg-[#111826] border border-cyan-500/40 p-4 space-y-3.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-2.5">
+                            <div class="w-9 h-9 rounded-lg bg-cyan-500/15 border border-cyan-400/40 flex items-center justify-center text-cyan-300 shrink-0">
+                                <i class="fa-solid fa-ticket text-sm"></i>
+                            </div>
+                            <div>
+                                <div class="flex items-center gap-2 flex-wrap">
+                                    <h4 class="font-orbitron font-bold text-xs sm:text-sm text-white">Pases &amp; Gestión de Torneos en Curso</h4>
+                                    <span id="adminArenaActiveBadge" class="px-2 py-0.5 rounded-full bg-slate-800 border border-slate-700 text-cyan-300 text-[10px] font-semibold whitespace-nowrap">0 activos</span>
+                                </div>
+                                <p class="text-[11px] text-slate-400">Genera claves de 6 dígitos (un solo uso · 48h), vigila cupos y sube pases en vivo sin perder partidas.</p>
+                            </div>
+                        </div>
+                        <button type="button" onclick="loadAdminArenaTournaments()" class="ek-btn px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-semibold text-cyan-300">
+                            <i class="fa-solid fa-rotate mr-1"></i>Actualizar
+                        </button>
+                    </div>
+
+                    <!-- Generador Rápido de Claves de 6 Dígitos (Un Solo Uso) -->
+                    <div class="ap-pin-panel rounded-xl p-3.5 space-y-3">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="block text-[11px] font-orbitron font-bold text-cyan-200 uppercase tracking-wide">Generador de Claves de 6 Dígitos (Un Solo Uso)</span>
+                            <span class="text-[10px] text-slate-400">Vigencia 48h · Exclusivo por torneo</span>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                            <button type="button" onclick="generateAdminArenaPin('pro')" data-selected="true" class="ap-card ap-card-pro rounded-xl p-3 text-left flex flex-col justify-between gap-2">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="w-7 h-7 rounded-lg bg-cyan-500/15 border border-cyan-400/45 flex items-center justify-center text-cyan-300 shrink-0"><i class="fa-solid fa-bolt text-xs"></i></span>
+                                    <span class="ap-cap-pill px-2 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-400/45 text-cyan-200 font-orbitron font-bold text-[10px]">HASTA 60</span>
+                                </div>
+                                <div>
+                                    <div class="font-orbitron font-bold text-xs text-white">Pass Pro</div>
+                                    <div class="text-[11px] text-cyan-300 font-semibold mt-0.5">$50.000 COP</div>
+                                </div>
+                            </button>
+                            <button type="button" onclick="generateAdminArenaPin('legends')" data-selected="true" class="ap-card ap-card-legends rounded-xl p-3 text-left flex flex-col justify-between gap-2">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="w-7 h-7 rounded-lg bg-amber-500/15 border border-amber-400/45 flex items-center justify-center text-amber-300 shrink-0"><i class="fa-solid fa-crown text-xs"></i></span>
+                                    <span class="ap-cap-pill px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/45 text-amber-200 font-orbitron font-bold text-[10px]">HASTA 100</span>
+                                </div>
+                                <div>
+                                    <div class="font-orbitron font-bold text-xs text-white">Pass Legends</div>
+                                    <div class="text-[11px] text-amber-300 font-semibold mt-0.5">$80.000 COP</div>
+                                </div>
+                            </button>
+                            <button type="button" onclick="generateAdminArenaPin('deluxe')" data-selected="true" class="ap-card ap-card-deluxe rounded-xl p-3 text-left flex flex-col justify-between gap-2">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="w-7 h-7 rounded-lg bg-fuchsia-500/15 border border-fuchsia-400/45 flex items-center justify-center text-fuchsia-300 shrink-0"><i class="fa-solid fa-gem text-xs"></i></span>
+                                    <span class="ap-cap-pill px-2 py-0.5 rounded-full bg-fuchsia-500/15 border border-fuchsia-400/45 text-fuchsia-200 font-orbitron font-bold text-[10px]">+100</span>
+                                </div>
+                                <div>
+                                    <div class="font-orbitron font-bold text-xs text-white">Pass Deluxe</div>
+                                    <div class="text-[11px] text-fuchsia-300 font-semibold mt-0.5">$100.000 COP</div>
+                                </div>
+                            </button>
+                        </div>
+
+                        <div id="adminArenaGeneratedBox" class="hidden rounded-xl bg-emerald-950/45 border border-emerald-400/50 p-3 flex flex-wrap items-center justify-between gap-3">
+                            <div>
+                                <div class="text-[10px] text-emerald-300 font-orbitron uppercase tracking-wide" id="adminArenaGeneratedPlan">PIN GENERADO</div>
+                                <div class="font-mono font-black text-2xl tracking-[0.28em] text-amber-300 mt-0.5" id="adminArenaGeneratedPin">000000</div>
+                            </div>
+                            <button type="button" onclick="copyGeneratedArenaPinMessage()" class="ap-cta-wa px-3.5 py-2 rounded-lg text-black font-orbitron font-extrabold text-[11px] flex items-center gap-1.5">
+                                <i class="fa-brands fa-whatsapp text-sm"></i> Copiar clave y mensaje para WhatsApp
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Monitor de Torneos en Curso + Upgrade 1 Clic -->
+                    <div class="space-y-2">
+                        <span class="block text-[11px] font-semibold text-slate-300">Monitor de Torneos en Curso</span>
+                        <div id="adminArenaTournamentsList" class="space-y-2 max-h-64 overflow-y-auto pr-1">
+                            <div class="text-xs text-slate-500 italic">Pulsa Actualizar o abre este panel para consultar los torneos activos.</div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Pie informativo: separación de la clave Arena Pass de 6 dígitos -->
                 <div class="rounded-xl bg-[#090d14] border border-slate-800/90 px-3.5 py-2.5 flex items-center gap-2 text-[11px] text-slate-400">
                     <i class="fa-solid fa-lock text-slate-500 shrink-0"></i>
-                    <span>Exclusivo del <strong class="text-slate-200">Administrador Principal</strong>. La clave temporal de 6 dígitos (Resend cada 6h) solo da acceso a mover llaves del Bracket.</span>
+                    <span>Exclusivo del <strong class="text-slate-200">Administrador Principal</strong>. La clave de 6 dígitos (48h) es de un solo uso y solo habilita cupo y herramientas dentro de su torneo.</span>
                 </div>
             </div>
         </div>
@@ -4293,6 +4509,169 @@
             if (typeof window.loadHallOfFameData === 'function') {
                 window.loadHallOfFameData(true);
             }
+            if (typeof window.loadAdminArenaTournaments === 'function') {
+                window.loadAdminArenaTournaments();
+            }
+        };
+
+        let _lastGeneratedArenaPinPayload = null;
+
+        window.copyArenaText = async function(text, okMsg) {
+            try {
+                await navigator.clipboard.writeText(String(text || ''));
+                showToast(okMsg || 'Copiado al portapapeles.');
+            } catch (e) {
+                showToast('Copia manual: ' + String(text || ''));
+            }
+        };
+
+        window.generateAdminArenaPin = async function(planType) {
+            if (!isAdminMode || !_activeMasterAdminKey) {
+                showToast('Inicia sesión como Administrador Principal primero.');
+                return;
+            }
+            try {
+                const res = await fetch('/api/tournament-admin', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        action: 'generate_pin',
+                        adminKey: _activeMasterAdminKey,
+                        planType
+                    })
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) {
+                    showToast(data?.message || 'No se pudo generar la clave del Pass.');
+                    return;
+                }
+                _lastGeneratedArenaPinPayload = data;
+                const box = document.getElementById('adminArenaGeneratedBox');
+                const planEl = document.getElementById('adminArenaGeneratedPlan');
+                const pinEl = document.getElementById('adminArenaGeneratedPin');
+                if (planEl) planEl.textContent = `${data.planName} · Un solo uso (48h al activar)`;
+                if (pinEl) pinEl.textContent = data.pin;
+                if (box) box.classList.remove('hidden');
+                showToast(`Clave ${data.pin} generada para ${data.planName}.`);
+            } catch (e) {
+                showToast('Error conectando con el generador de claves.');
+            }
+        };
+
+        window.copyGeneratedArenaPinMessage = function() {
+            if (!_lastGeneratedArenaPinPayload) return;
+            window.copyArenaText(_lastGeneratedArenaPinPayload.whatsappText, 'Clave y mensaje de WhatsApp copiados.');
+        };
+
+        function formatArenaRemaining(expiresAt) {
+            if (!expiresAt) return 'Sin PIN (Casual)';
+            const diff = Math.max(0, Number(expiresAt) - Date.now());
+            if (diff <= 0) return 'Expirado (48h)';
+            const h = Math.floor(diff / 3600000);
+            const m = Math.floor((diff % 3600000) / 60000);
+            return `${h}h ${m}m restantes`;
+        }
+
+        window.loadAdminArenaTournaments = async function() {
+            const listEl = document.getElementById('adminArenaTournamentsList');
+            const badgeEl = document.getElementById('adminArenaActiveBadge');
+            if (!listEl || !isAdminMode || !_activeMasterAdminKey) return;
+            listEl.innerHTML = '<div class="text-xs text-slate-400">Cargando torneos activos...</div>';
+            try {
+                const res = await fetch('/api/tournament-admin', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        action: 'list_active_tournaments',
+                        adminKey: _activeMasterAdminKey
+                    })
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) {
+                    listEl.innerHTML = `<div class="text-xs text-rose-300">${data?.message || 'Error consultando torneos.'}</div>`;
+                    return;
+                }
+                const list = Array.isArray(data.tournaments) ? data.tournaments : [];
+                if (badgeEl) badgeEl.textContent = `${list.length} ${list.length === 1 ? 'activo' : 'activos'}`;
+                if (!list.length) {
+                    listEl.innerHTML = '<div class="text-xs text-slate-400 p-2 rounded bg-[#090d14] border border-slate-800">No hay torneos activos en este momento.</div>';
+                    return;
+                }
+                const badgeClassMap = {
+                    casual: 'bg-slate-700 text-slate-200 border-slate-500',
+                    pro: 'bg-cyan-500/20 text-cyan-200 border-cyan-400/60',
+                    legends: 'bg-amber-500/20 text-amber-200 border-amber-400/60',
+                    deluxe: 'bg-fuchsia-500/20 text-fuchsia-200 border-fuchsia-400/60'
+                };
+                const escArena = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+                listEl.innerHTML = list.map(t => {
+                    const safeId = escArena(t.id);
+                    const safeName = escArena(t.name);
+                    const safePlanName = escArena(t.planName);
+                    const safePin = t.adminPin ? escArena(t.adminPin) : '';
+                    const capStr = t.maxPlayers >= 999 ? '+100 (Deluxe)' : String(t.maxPlayers);
+                    const bCls = badgeClassMap[t.planType] || badgeClassMap.casual;
+                    const upgradeBtns = [];
+                    if (t.planType === 'casual') {
+                        upgradeBtns.push(`<button type="button" onclick="upgradeAdminTournamentPlan('${safeId}','pro')" class="px-2 py-1 rounded bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-400/50 text-cyan-100 text-[10px] font-bold">↑ Pro (60)</button>`);
+                        upgradeBtns.push(`<button type="button" onclick="upgradeAdminTournamentPlan('${safeId}','legends')" class="px-2 py-1 rounded bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/50 text-amber-100 text-[10px] font-bold">↑ Legends (100)</button>`);
+                        upgradeBtns.push(`<button type="button" onclick="upgradeAdminTournamentPlan('${safeId}','deluxe')" class="px-2 py-1 rounded bg-fuchsia-500/20 hover:bg-fuchsia-500/35 border border-fuchsia-400/50 text-fuchsia-100 text-[10px] font-bold">↑ Deluxe (+100)</button>`);
+                    } else if (t.planType === 'pro') {
+                        upgradeBtns.push(`<button type="button" onclick="upgradeAdminTournamentPlan('${safeId}','legends')" class="px-2 py-1 rounded bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/50 text-amber-100 text-[10px] font-bold">↑ Legends (100)</button>`);
+                        upgradeBtns.push(`<button type="button" onclick="upgradeAdminTournamentPlan('${safeId}','deluxe')" class="px-2 py-1 rounded bg-fuchsia-500/20 hover:bg-fuchsia-500/35 border border-fuchsia-400/50 text-fuchsia-100 text-[10px] font-bold">↑ Deluxe (+100)</button>`);
+                    } else if (t.planType === 'legends') {
+                        upgradeBtns.push(`<button type="button" onclick="upgradeAdminTournamentPlan('${safeId}','deluxe')" class="px-2 py-1 rounded bg-fuchsia-500/20 hover:bg-fuchsia-500/35 border border-fuchsia-400/50 text-fuchsia-100 text-[10px] font-bold">↑ Deluxe (+100)</button>`);
+                    }
+                    const pinHtml = safePin
+                        ? `<button type="button" onclick="copyArenaText('${safePin}','PIN ${safePin} copiado')" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600 font-orbitron text-amber-300 text-[10px]">🔑 ${safePin} · Copiar</button>`
+                        : '<span class="text-[10px] text-slate-500">Sin clave</span>';
+                    return `
+                    <div class="rounded-lg bg-[#090d14] border border-slate-800 p-2.5 space-y-2 text-xs">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="min-w-0">
+                                <div class="flex items-center gap-1.5 flex-wrap">
+                                    <span class="font-orbitron font-bold text-cyan-300">${safeId}</span>
+                                    <span class="font-semibold text-white truncate">${safeName}</span>
+                                    <span class="px-1.5 py-0.5 rounded border text-[10px] font-orbitron font-bold ${bCls}">${safePlanName}</span>
+                                </div>
+                                <div class="text-[11px] text-slate-400 mt-0.5 flex flex-wrap items-center gap-2">
+                                    <span>👥 <strong>${t.currentPlayers}</strong> / ${capStr}</span>
+                                    <span>⏱️ ${formatArenaRemaining(t.pinExpiresAt)}</span>
+                                    ${pinHtml}
+                                </div>
+                            </div>
+                        </div>
+                        ${upgradeBtns.length ? `<div class="flex flex-wrap items-center gap-1.5 pt-1 border-t border-slate-800/80"><span class="text-[10px] text-slate-400">Cambiar plan en vivo:</span>${upgradeBtns.join('')}</div>` : ''}
+                    </div>`;
+                }).join('');
+            } catch (e) {
+                listEl.innerHTML = '<div class="text-xs text-rose-300">Error cargando monitor de torneos.</div>';
+            }
+        };
+
+        window.upgradeAdminTournamentPlan = async function(tournamentId, targetPlan) {
+            if (!isAdminMode || !_activeMasterAdminKey) return;
+            try {
+                const res = await fetch('/api/tournament-admin', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        action: 'upgrade_plan',
+                        adminKey: _activeMasterAdminKey,
+                        tournamentId,
+                        targetPlan
+                    })
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) {
+                    showToast(data?.message || 'No se pudo actualizar el pase.');
+                    return;
+                }
+                showToast(`✅ ${tournamentId} subió a ${data.planName} (cupo ${data.maxPlayers >= 999 ? '+100' : data.maxPlayers}) sin perder partidas.`);
+                await window.loadAdminArenaTournaments();
+            } catch (e) {
+                showToast('Error actualizando pase en vivo.');
+            }
         };
 
         window.closeAdminCommandCenter = function() {
@@ -5840,6 +6219,8 @@
                 if (autoPlayedThisVisit) return;
                 const params = new URLSearchParams(window.location.search);
                 if (params.get('torneo')) return;
+                const trnOverlay = document.getElementById('tournamentModuleOverlay');
+                if (trnOverlay && !trnOverlay.classList.contains('hidden')) return;
                 autoPlayedThisVisit = true;
                 if (params.get('trailer') === '1') {
                     openPromoModal();

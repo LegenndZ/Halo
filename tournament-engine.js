@@ -29,6 +29,41 @@
         voiceChannel: `🔊 Voz: Equipo ${c.name}`
     }));
 
+    const ARENA_PASS_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+    const ARENA_PASS_PLANS = {
+        casual: { id: 'casual', name: 'Casual', priceCop: 0, maxPlayers: 16, requiresPin: false, allowBracketAdmin: false },
+        pro: { id: 'pro', name: 'Pass Pro', priceCop: 50000, maxPlayers: 60, requiresPin: true, allowBracketAdmin: true },
+        legends: { id: 'legends', name: 'Pass Legends', priceCop: 80000, maxPlayers: 100, requiresPin: true, allowBracketAdmin: true },
+        deluxe: { id: 'deluxe', name: 'Pass Deluxe', priceCop: 100000, maxPlayers: 999, requiresPin: true, allowBracketAdmin: true }
+    };
+
+    function generateTournamentId(rng) {
+        const rand = typeof rng === 'function' ? rng : Math.random;
+        let code = '';
+        for (let i = 0; i < 6; i++) {
+            code += ARENA_PASS_ALPHABET.charAt(Math.floor(rand() * ARENA_PASS_ALPHABET.length));
+        }
+        return `TRN-${code}`;
+    }
+
+    function getTeamColorByIndex(idx) {
+        const base = OFFICIAL_COLORS[idx % OFFICIAL_COLORS.length];
+        const cycle = Math.floor(idx / OFFICIAL_COLORS.length);
+        if (cycle === 0) {
+            return { ...base, teamId: `team-${base.id}` };
+        }
+        const suffixes = ['', ' II', ' III', ' IV'];
+        const suffix = suffixes[cycle] || ` ${cycle + 1}`;
+        const name = `${base.name}${suffix}`;
+        return {
+            ...base,
+            id: `${base.id}-${cycle + 1}`,
+            teamId: `team-${base.id}-${cycle + 1}`,
+            name,
+            voiceChannel: `🔊 Voz: Equipo ${name}`
+        };
+    }
+
     function shuffle(arr, rng) {
         const copy = arr.slice();
         const rand = typeof rng === 'function' ? rng : Math.random;
@@ -180,8 +215,8 @@
             throw new Error(`Cantidad de jugadores (${players.length}) no es múltiplo exacto del formato (${teamSize} por equipo).`);
         }
         const teamCount = players.length / teamSize;
-        if (teamCount < 2 || teamCount > 16) {
-            throw new Error(`El torneo soporta entre 2 y 16 equipos (actual: ${teamCount}).`);
+        if (teamCount < 2 || teamCount > 64) {
+            throw new Error(`El torneo soporta entre 2 y 64 equipos (actual: ${teamCount}).`);
         }
 
         const rng = options && typeof options.rng === 'function' ? options.rng : Math.random;
@@ -197,13 +232,14 @@
             }
         };
 
-        for (let attempt = 0; attempt < 60; attempt++) {
+        const maxAttempts = teamCount > 20 ? 20 : 60;
+        for (let attempt = 0; attempt < maxAttempts; attempt++) {
             const res = buildSingleStrictPartition(players, teamCount, teamSize, rng, attempt > 0);
             addCandidate(res.buckets, res.spread);
             const count0 = candidates.filter((c) => c.spread === 0).length;
             const count1 = candidates.filter((c) => c.spread === 1).length;
             const count2 = candidates.filter((c) => c.spread === 2).length;
-            if (attempt >= 18 && count0 >= 2 && (count1 >= 1 || count2 >= 1)) {
+            if (attempt >= 12 && count0 >= 2 && (count1 >= 1 || count2 >= 1)) {
                 break;
             }
         }
@@ -217,7 +253,8 @@
         }
 
         // Expandir vecinos por intercambio simple (2-swap) desde las mejores particiones para garantizar 3 opciones distintas (<= 2 PTS) y encontrar la brecha siguiente
-        const seeds = candidates.filter((c) => c.spread <= 2).slice(0, 4);
+        const seedLimit = teamCount > 20 ? 1 : 4;
+        const seeds = candidates.filter((c) => c.spread <= 2).slice(0, seedLimit);
         for (const seed of seeds) {
             for (let tA = 0; tA < teamCount; tA++) {
                 for (let tB = tA + 1; tB < teamCount; tB++) {
@@ -231,19 +268,23 @@
                             const sp = computeTeamsSpread(cloned);
                             if (sp <= 2) {
                                 addCandidate(cloned, sp);
+                                if (teamCount > 20 && candidates.length >= 6) break;
                             }
                         }
+                        if (teamCount > 20 && candidates.length >= 6) break;
                     }
+                    if (teamCount > 20 && candidates.length >= 6) break;
                 }
+                if (teamCount > 20 && candidates.length >= 6) break;
             }
         }
 
         const formatPartition = (res, optionIdx) => {
             const teams = res.buckets.map((roster, idx) => {
-                const color = OFFICIAL_COLORS[idx];
+                const color = getTeamColorByIndex(idx);
                 const totalPts = roster.reduce((acc, p) => acc + p.pts, 0);
                 return {
-                    id: `team-${color.id}`,
+                    id: color.teamId || `team-${color.id}`,
                     seed: idx + 1,
                     name: `Equipo ${color.name}`,
                     colorId: color.id,
@@ -322,8 +363,8 @@
     }
 
     function generateBracket(teams, options) {
-        if (!Array.isArray(teams) || teams.length < 2 || teams.length > 16) {
-            throw new Error(`El bracket requiere entre 2 y 16 equipos (recibidos: ${teams ? teams.length : 0}).`);
+        if (!Array.isArray(teams) || teams.length < 2 || teams.length > 64) {
+            throw new Error(`El bracket requiere entre 2 y 64 equipos (recibidos: ${teams ? teams.length : 0}).`);
         }
         const elimination = (options && options.elimination === 'double') ? 'double' : 'single';
         const bestOf = (options && Number(options.bestOf) === 5) ? 5 : 3;
@@ -715,12 +756,31 @@
                     finishedAt: (prevWinner && prevWinner.finishedAt) || Date.now(),
                     players: champTeam.players.map((p) => p.name || p.gamertag)
                 };
-                if (topMvp && topMvp.gamertag) {
+                if (tournament.sponsorText) {
+                    winnerEntry.sponsorText = String(tournament.sponsorText).slice(0, 80);
+                }
+                const deluxeAwards = (tournament.deluxeAwards && typeof tournament.deluxeAwards === 'object') ? tournament.deluxeAwards : null;
+                if (deluxeAwards && deluxeAwards.mvpGamertag) {
+                    winnerEntry.mvpGamertag = String(deluxeAwards.mvpGamertag).trim();
+                    winnerEntry.mvpVotes = 0;
+                } else if (topMvp && topMvp.gamertag) {
                     winnerEntry.mvpGamertag = topMvp.gamertag;
                     winnerEntry.mvpVotes = Number(topMvp.count) || 0;
                 } else if (prevWinner && prevWinner.mvpGamertag) {
                     winnerEntry.mvpGamertag = prevWinner.mvpGamertag;
                     winnerEntry.mvpVotes = Number(prevWinner.mvpVotes) || 0;
+                }
+                if (deluxeAwards && deluxeAwards.revelationGamertag) {
+                    winnerEntry.revelationGamertag = String(deluxeAwards.revelationGamertag).trim();
+                } else if (prevWinner && prevWinner.revelationGamertag) {
+                    winnerEntry.revelationGamertag = prevWinner.revelationGamertag;
+                }
+                if (deluxeAwards && deluxeAwards.bestClipUrl) {
+                    winnerEntry.bestClipUrl = String(deluxeAwards.bestClipUrl).trim();
+                    if (deluxeAwards.bestClipTitle) winnerEntry.bestClipTitle = String(deluxeAwards.bestClipTitle).trim();
+                } else if (prevWinner && prevWinner.bestClipUrl) {
+                    winnerEntry.bestClipUrl = prevWinner.bestClipUrl;
+                    if (prevWinner.bestClipTitle) winnerEntry.bestClipTitle = prevWinner.bestClipTitle;
                 }
                 if (existingIdx > -1) {
                     tournament.winners[existingIdx] = winnerEntry;
@@ -889,7 +949,7 @@
         const id1 = parsed.firstTeam.id;
         const id2 = parsed.secondTeam.id;
         const matchObj = (tournament.matches || []).find((m) =>
-            (m.status === 'PENDING' || m.status === 'CONFIRMING')
+            (m.status === 'PENDING' || m.status === 'READY' || m.status === 'CONFIRMING')
             && ((m.teamAId === id1 && m.teamBId === id2) || (m.teamAId === id2 && m.teamBId === id1))
         );
         if (!matchObj) {
@@ -931,7 +991,7 @@
         }
 
         const matchObj = tournament.matches.find((m) =>
-            (m.status === 'PENDING' || m.status === 'CONFIRMING')
+            (m.status === 'PENDING' || m.status === 'READY' || m.status === 'CONFIRMING')
             && (m.teamAId === playerTeam.id || m.teamBId === playerTeam.id)
         );
         if (!matchObj) {
@@ -977,7 +1037,7 @@
 
         const cfg = params || {};
         const matchObj = tournament.matches.find((m) => m.id === cfg.matchId);
-        if (!matchObj || (matchObj.status !== 'PENDING' && matchObj.status !== 'CONFIRMING')) {
+        if (!matchObj || (matchObj.status !== 'PENDING' && matchObj.status !== 'READY' && matchObj.status !== 'CONFIRMING')) {
             return {
                 ok: false,
                 reason: 'MATCH_NOT_ACTIVE',
@@ -1101,6 +1161,12 @@
             matchObj.pendingReport = null;
             matchObj.sealedBy = null;
             matchObj.isBye = false;
+            const isFinalMatch = matchObj.bracket === 'GRAND_FINAL'
+                || (tournament.bracket && tournament.bracket.elimination === 'single' && !matchObj.nextMatchId);
+            if (isFinalMatch) {
+                tournament.status = 'ACTIVE';
+                tournament.championTeamId = null;
+            }
             syncBracketStructure(tournament);
             return { ok: true, action: 'REOPENED', match: matchObj };
         }
@@ -1374,6 +1440,10 @@
 
     return {
         OFFICIAL_COLORS,
+        ARENA_PASS_ALPHABET,
+        ARENA_PASS_PLANS,
+        generateTournamentId,
+        getTeamColorByIndex,
         balanceTournamentTeams,
         generateBracket,
         generatePhaseMaps,

@@ -198,8 +198,9 @@ function buildNeroGreetingPayload(trnId) {
         components: [{
             type: 1,
             components: [
-                { type: 2, style: 1, label: '🔗 Vincular Gamertag', custom_id: `parcero_link:${tid}` },
-                { type: 2, style: 3, label: '🎯 Reportar Resultado', custom_id: `parcero_report:${tid}` }
+                { type: 2, style: 2, label: '🔗 Vincular Gamertag', custom_id: `parcero_link:${tid}` },
+                { type: 2, style: 3, label: '📝 Inscribirme', custom_id: `parcero_join:${tid}` },
+                { type: 2, style: 1, label: '🎯 Reportar Resultado', custom_id: `parcero_report:${tid}` }
             ]
         }]
     };

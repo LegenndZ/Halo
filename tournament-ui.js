@@ -5,6 +5,68 @@
     const IS_LOCAL_HOST = /^(localhost|127\.0\.0\.1)$/i.test(window.location.hostname);
     const TOURNAMENTS_COL = 'artifacts/halomatch-d9240/public/data/tournaments';
     const WINNERS_COL = 'artifacts/halomatch-d9240/public/data/tournamentWinners';
+    const WHATSAPP_NUMBER = '573105643224';
+
+    const FALLBACK_ARENA_PLANS = {
+        casual: { id: 'casual', name: 'Casual', priceCop: 0, maxPlayers: 16, requiresPin: false, allowBracketAdmin: false },
+        pro: { id: 'pro', name: 'Pass Pro', priceCop: 50000, maxPlayers: 60, requiresPin: true, allowBracketAdmin: true },
+        legends: { id: 'legends', name: 'Pass Legends', priceCop: 80000, maxPlayers: 100, requiresPin: true, allowBracketAdmin: true },
+        deluxe: { id: 'deluxe', name: 'Pass Deluxe', priceCop: 100000, maxPlayers: 999, requiresPin: true, allowBracketAdmin: true }
+    };
+
+    function safeHttpUrl(raw) {
+        const s = String(raw || '').trim();
+        if (!s) return '';
+        try {
+            const u = new URL(s);
+            return (u.protocol === 'https:' || u.protocol === 'http:') ? u.href : '';
+        } catch (e) {
+            return '';
+        }
+    }
+
+    function getArenaPlans() {
+        return window.HaloTournamentEngine?.ARENA_PASS_PLANS || FALLBACK_ARENA_PLANS;
+    }
+
+    function getArenaPlanConfig(planType) {
+        const plans = getArenaPlans();
+        const key = String(planType || 'pro').toLowerCase();
+        return plans[key] || plans.pro;
+    }
+
+    function formatCop(amount) {
+        return `$${Number(amount || 0).toLocaleString('es-CO')} COP`;
+    }
+
+    function buildArenaWhatsappMessage({ planCfg, trnName, trnId, isUpgrade = false }) {
+        const base = Number(planCfg.priceCop || 50000);
+        const wompiTotal = Math.round(base * 1.05);
+        const capTxt = planCfg.id === 'deluxe' ? 'Más de 100 jugadores (+100)' : `Hasta ${planCfg.maxPlayers} jugadores`;
+        const intro = isUpgrade
+            ? `Hola, quiero ampliar el cupo de mi torneo "${trnName}" (ID: ${trnId}) a ${planCfg.name} (${capTxt}).`
+            : `Hola, quiero solicitar la clave de 6 dígitos de ${planCfg.name} (${capTxt}) para mi torneo "${trnName}" (ID: ${trnId}).`;
+        return [
+            intro,
+            `Valor del pase: ${formatCop(base)}.`,
+            `Solicitud de pago a la Llave @3105643224.`,
+            `Nota: Si se paga por Wompi aplica un 5% adicional de comisión por la plataforma (Total Wompi: ${formatCop(wompiTotal)}).`
+        ].join(' ');
+    }
+
+    function generateNewTournamentId() {
+        if (typeof window.HaloTournamentEngine?.generateTournamentId === 'function') {
+            return window.HaloTournamentEngine.generateTournamentId();
+        }
+        const alphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+        let code = '';
+        for (let i = 0; i < 6; i++) code += alphabet.charAt(Math.floor(Math.random() * alphabet.length));
+        return `TRN-${code}`;
+    }
+
+    function buildWhatsappUrl(message) {
+        return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(String(message || ''))}`;
+    }
 
     function safeHtml(str) {
         return String(str ?? '')
@@ -18,7 +80,7 @@
     const state = {
         mounted: false,
         subView: 'create',
-        cfg: { format: '4v4', bestOf: 3, elimination: 'double' },
+        cfg: { format: '4v4', bestOf: 3, elimination: 'double', planType: 'pro' },
         selectedRosterIds: new Set(),
         guests: [],
         balancedAlternatives: [],
@@ -34,6 +96,9 @@
         adminNewTournamentUnlocked: false,
         shieldClicks: [],
         currentAdminMatchId: null,
+        deluxePinVerified: false,
+        deluxeVerifiedPin: '',
+        deluxePtsOverrides: {},
         unsubTournament: null,
         unsubWinners: null,
         fsCtx: null,
@@ -59,12 +124,24 @@
         }
     }
 
+    function getPlayerAdjustedPts(player) {
+        const base = Math.max(1, Math.min(25, Number(player?.pts) || 12));
+        if (String(state.cfg.planType || '').toLowerCase() === 'deluxe' && state.deluxePinVerified) {
+            const ov = state.deluxePtsOverrides[player?.id];
+            if (ov !== undefined && Number.isFinite(Number(ov))) {
+                return Math.max(1, Math.min(25, Math.round(Number(ov))));
+            }
+        }
+        return base;
+    }
+
     function getPlayersPool() {
         const rosterList = Array.isArray(window.roster) ? window.roster : [];
         const pickedRoster = rosterList
             .filter(p => state.selectedRosterIds.has(p.id))
-            .map(p => ({ id: p.id, name: p.name, pts: Number(p.pts) || 12 }));
-        return pickedRoster.concat(state.guests);
+            .map(p => ({ id: p.id, name: p.name, pts: getPlayerAdjustedPts(p), basePts: Number(p.pts) || 12 }));
+        const pickedGuests = state.guests.map(g => ({ ...g, pts: getPlayerAdjustedPts(g), basePts: Number(g.pts) || 12 }));
+        return pickedRoster.concat(pickedGuests);
     }
 
     function getActiveTeamCount() {
@@ -335,9 +412,35 @@
 
     const WINNERS_CACHE_TTL_MS = 5 * 60 * 1000;
 
+    function mergeAndSortWinners(remoteList) {
+        const byKey = new Map();
+        const ingest = (entry) => {
+            if (!entry || !entry.teamName) return;
+            const k = String(entry.tournamentId || entry.teamName || '').trim().toUpperCase();
+            if (!k) return;
+            const prev = byKey.get(k);
+            if (!prev) {
+                byKey.set(k, entry);
+                return;
+            }
+            const prevScore = (prev.bestClipUrl ? 1 : 0) + (prev.revelationGamertag ? 1 : 0) + (prev.mvpGamertag ? 1 : 0);
+            const curScore = (entry.bestClipUrl ? 1 : 0) + (entry.revelationGamertag ? 1 : 0) + (entry.mvpGamertag ? 1 : 0);
+            if (Number(entry.finishedAt || 0) > Number(prev.finishedAt || 0) || curScore >= prevScore) {
+                byKey.set(k, entry);
+            }
+        };
+        (Array.isArray(remoteList) ? remoteList : []).forEach(ingest);
+        (Array.isArray(state.winnersHistory) ? state.winnersHistory : []).forEach(ingest);
+        if (Array.isArray(state.activeTournament?.winners)) {
+            state.activeTournament.winners.forEach(ingest);
+        }
+        return Array.from(byKey.values()).sort((a, b) => Number(b.finishedAt || 0) - Number(a.finishedAt || 0));
+    }
+
     async function subscribeWinnersRealtime(force = false) {
         const now = Date.now();
         if (!force && state.winnersFetchedAt && (now - state.winnersFetchedAt < WINNERS_CACHE_TTL_MS) && state.winnersHistory.length > 0) {
+            state.winnersHistory = mergeAndSortWinners(state.winnersHistory);
             if (state.subView === 'winners') renderWinnersView();
             return;
         }
@@ -354,10 +457,8 @@
                     if (Array.isArray(d.entries)) list.push(...d.entries);
                     else if (d.teamName) list.push(d);
                 });
-                if (list.length) {
-                    state.winnersHistory = list;
-                    if (state.subView === 'winners') renderWinnersView();
-                }
+                state.winnersHistory = mergeAndSortWinners(list);
+                if (state.subView === 'winners') renderWinnersView();
                 return;
             } catch (e) {}
         }
@@ -373,10 +474,8 @@
                         if (d && Array.isArray(d.entries)) list.push(...d.entries);
                         else if (d && d.teamName) list.push(d);
                     });
-                    if (list.length) {
-                        state.winnersHistory = list;
-                        if (state.subView === 'winners') renderWinnersView();
-                    }
+                    state.winnersHistory = mergeAndSortWinners(list);
+                    if (state.subView === 'winners') renderWinnersView();
                 }
             } catch (e) {}
         }
@@ -462,21 +561,86 @@
                                         <button type="button" id="trnCfgElim-double" class="py-1.5 rounded text-xs font-orbitron font-bold bg-[#c9a255] text-black">Doble</button>
                                     </div>
                                 </div>
-                                <div class="grid grid-cols-3 gap-2">
-                                    <div class="col-span-2">
+                                <div class="sm:col-span-2 grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+                                    <div class="sm:col-span-7">
                                         <label class="block text-[11px] font-orbitron text-[#c9a255] mb-1">4. NOMBRE</label>
-                                        <input id="trnCfgName" type="text" value="MANSALVAS MAJOR OPEN" class="w-full px-2.5 py-1.5 rounded bg-[#0b0d10] border border-slate-700 text-xs text-white focus:border-[#c9a255] outline-none">
+                                        <input id="trnCfgName" type="text" value="MANSALVAS MAJOR OPEN" class="w-full px-3 py-1.5 rounded bg-[#0b0d10] border border-slate-700 text-xs text-white focus:border-[#c9a255] outline-none">
                                     </div>
-                                    <div>
-                                        <label class="block text-[11px] font-orbitron text-[#c9a255] mb-1">ID</label>
-                                        <input id="trnCfgId" type="text" value="TRN-${Math.floor(1000 + Math.random() * 9000)}" class="w-full px-2 py-1.5 rounded bg-[#0b0d10] border border-slate-700 text-xs font-orbitron text-amber-300 outline-none">
+                                    <div class="sm:col-span-5">
+                                        <label class="block text-[11px] font-orbitron text-[#c9a255] mb-1">ID TORNEO</label>
+                                        <input id="trnCfgId" type="text" value="${generateNewTournamentId()}" class="w-full px-3 py-1.5 rounded bg-[#0b0d10] border border-amber-400/50 text-sm font-mono font-bold tracking-wider text-amber-300 text-center outline-none focus:border-[#c9a255]">
                                     </div>
+                                </div>
+                            </div>
+
+                            <!-- PLAN DEL TORNEO (BARRA COMPACTA + POP-UP COMPARADOR) -->
+                            <div class="pt-3 border-t border-slate-800/90 space-y-2.5">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <label class="text-[11px] font-orbitron text-[#c9a255] tracking-wider">PASE DEL TORNEO</label>
+                                    <span class="text-[10px] text-slate-400">Toca para comparar beneficios de cada nivel</span>
+                                </div>
+
+                                <!-- Barra compacta del pase activo (evita saturar 1. Crear) -->
+                                <div id="trnSelectedPassBar" data-selected="true" class="ap-card ap-card-pro rounded-xl p-3 flex flex-wrap items-center justify-between gap-3">
+                                    <div class="flex items-center gap-3 min-w-0">
+                                        <span id="trnSelectedPassIcon" class="w-9 h-9 rounded-lg bg-cyan-500/15 border border-cyan-400/45 flex items-center justify-center text-cyan-300 shrink-0">
+                                            <i class="fa-solid fa-bolt text-sm"></i>
+                                        </span>
+                                        <div class="min-w-0">
+                                            <div class="flex items-center gap-2 flex-wrap">
+                                                <span id="trnSelectedPassTitle" class="font-orbitron font-bold text-sm text-white">Pass Pro</span>
+                                                <span id="trnSelectedPassCap" class="ap-cap-pill px-2 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-400/45 text-cyan-200 font-orbitron font-bold text-[10px]">HASTA 60</span>
+                                            </div>
+                                            <p id="trnSelectedPassSummary" class="text-[11px] text-slate-300 truncate mt-0.5">Hasta 60 jugadores · Clave única 48h · Control del bracket (5 clics)</p>
+                                        </div>
+                                    </div>
+                                    <button type="button" id="trnBtnOpenPassModal" class="ek-btn min-h-[42px] px-3.5 py-2 rounded-lg bg-slate-800/90 hover:bg-slate-700 border border-slate-600 text-xs font-orbitron font-bold text-amber-300 flex items-center gap-1.5 shrink-0">
+                                        <i class="fa-solid fa-layer-group text-[11px]"></i>
+                                        <span>Ver y elegir Pass →</span>
+                                    </button>
+                                </div>
+
+                                <!-- Extras condicionales para Pass Legends (Sponsor) y Pass Deluxe (Sponsor + Stream) -->
+                                <div id="trnPassExtrasBox" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-2.5 rounded-xl bg-[#090d14] border border-slate-800 p-3">
+                                    <div id="trnSponsorWrap">
+                                        <label class="block text-[10px] font-orbitron text-amber-300 mb-1">🏅 PATROCINADOR / PRESENTADO POR (OPCIONAL)</label>
+                                        <input id="trnSponsorInput" type="text" maxlength="80" placeholder="Ej: Clan Spartan Latam" class="w-full px-2.5 py-1.5 rounded-lg bg-[#0b0d10] border border-slate-700 text-xs text-white focus:border-amber-400 outline-none">
+                                    </div>
+                                    <div id="trnStreamWrap" class="hidden">
+                                        <label class="block text-[10px] font-orbitron text-fuchsia-300 mb-1">🔴 STREAM EN VIVO EN EL BRACKET (OPCIONAL)</label>
+                                        <input id="trnStreamUrlInput" type="url" maxlength="300" placeholder="https://twitch.tv/... o kick.com/..." class="w-full px-2.5 py-1.5 rounded-lg bg-[#0b0d10] border border-slate-700 text-xs text-white focus:border-fuchsia-400 outline-none">
+                                    </div>
+                                </div>
+
+                                <div id="trnArenaPinBox" class="ap-pin-panel rounded-xl p-3.5 space-y-2.5">
+                                    <div class="flex flex-wrap items-center justify-between gap-2.5">
+                                        <div class="ap-morph-text" id="trnArenaPinMeta">
+                                            <div class="text-xs font-orbitron font-bold text-white flex flex-wrap items-center gap-2">
+                                                <span>🔑 Clave de 6 Dígitos · <span id="trnArenaPinPlanTitle" class="text-cyan-300">Pass Pro</span></span>
+                                                <span id="trnArenaPinIdBadge" class="ap-cap-pill px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-400/45 font-mono text-[11px] text-amber-300">TRN-XXXXXX</span>
+                                            </div>
+                                            <div class="text-[11px] text-slate-400 mt-0.5">Un solo uso · Vigente 48h exclusivamente para este torneo (cupo + 5 clics ocultos).</div>
+                                        </div>
+                                        <a id="trnWhatsappPinBtn" href="#" target="_blank" rel="noopener noreferrer" class="ap-cta-wa px-3.5 py-2 rounded-lg text-black font-orbitron font-extrabold text-[11px] flex items-center gap-1.5 shrink-0">
+                                            <i class="fa-brands fa-whatsapp text-sm"></i> Solicitar Clave por WhatsApp
+                                        </a>
+                                    </div>
+                                    <div class="flex flex-wrap gap-2">
+                                        <input id="trnArenaPinInput" type="text" maxlength="6" inputmode="numeric" placeholder="• • • • • •   Ingresa tu clave de 6 dígitos" class="flex-1 min-w-[180px] px-3.5 py-2.5 rounded-lg bg-[#070a10] border border-cyan-500/40 text-sm font-mono font-bold tracking-[0.28em] text-amber-300 text-center placeholder:tracking-normal placeholder:font-sans placeholder:text-xs placeholder-slate-500 focus:border-cyan-400 outline-none transition-[border-color] duration-150">
+                                        <button type="button" id="trnBtnVerifyDeluxePin" class="hidden ek-btn px-3.5 py-2 rounded-lg bg-fuchsia-500/20 hover:bg-fuchsia-500/35 border border-fuchsia-400/60 text-fuchsia-100 font-orbitron font-bold text-[11px] shrink-0">
+                                            🔓 Validar clave
+                                        </button>
+                                    </div>
+                                    <div id="trnDeluxePinVerifiedBadge" class="hidden rounded-lg bg-emerald-950/60 border border-emerald-400/50 px-3 py-1.5 text-[11px] text-emerald-200 font-semibold">
+                                        ✅ Clave Pass Deluxe verificada · Ya puedes ajustar los PTS del roster abajo solo antes de lanzar el torneo.
+                                    </div>
+                                    <div id="trnArenaPinError" class="hidden text-[11px] text-rose-300 font-semibold"></div>
                                 </div>
                             </div>
 
                             <div class="pt-2 border-t border-slate-800 space-y-2.5">
                                 <div class="flex flex-wrap items-center justify-between gap-2">
-                                    <label class="text-[11px] font-orbitron text-[#c9a255]">5. ROSTER OFICIAL + INVITADOS (2–16 EQUIPOS)</label>
+                                    <label class="text-[11px] font-orbitron text-[#c9a255]">5. ROSTER OFICIAL + INVITADOS (2–64 EQUIPOS SEGÚN PASE)</label>
                                     <div class="flex flex-wrap gap-1.5">
                                         <button type="button" id="trnBtnSelectAllRoster" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-[11px] text-white font-semibold">Todos Roster</button>
                                         <button type="button" id="trnBtnClearPool" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-300">Limpiar</button>
@@ -484,6 +648,20 @@
                                 </div>
 
                                 <div id="trnRosterChipsGrid" class="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto p-2 rounded bg-[#0b0d10] border border-slate-800"></div>
+
+                                <!-- AJUSTE DE PUNTOS PRE-TORNEO (EXCLUSIVO PASS DELUXE ANTES DE LANZAR) -->
+                                <div id="trnDeluxePtsEditorBox" class="hidden rounded-xl bg-[#130d1e]/95 border border-fuchsia-400/55 p-3 space-y-2.5">
+                                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-fuchsia-500/25 pb-2">
+                                        <div>
+                                            <div class="text-[11px] font-orbitron font-bold text-fuchsia-200">💎 AJUSTE DE PUNTOS PRE-TORNEO (PASS DELUXE)</div>
+                                            <div class="text-[10px] text-slate-300">Al pulsar «Lanzar Torneo», estos puntos se actualizan también en el Roster Oficial y el editor queda bloqueado.</div>
+                                        </div>
+                                        <button type="button" id="trnBtnResetDeluxePts" class="ek-btn px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-[10px] font-semibold text-slate-200 shrink-0">
+                                            Restaurar PTS
+                                        </button>
+                                    </div>
+                                    <div id="trnDeluxePtsList" class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-44 overflow-y-auto pr-1"></div>
+                                </div>
 
                                 <div class="space-y-1.5">
                                     <div class="flex flex-wrap gap-2">
@@ -496,10 +674,17 @@
                                 </div>
 
                                 <div class="text-xs text-slate-300 flex flex-wrap items-center justify-between gap-2 bg-[#0b0d10] px-3 py-2 rounded border border-slate-800">
-                                    <span>Jugadores: <strong id="trnPoolCountLabel" class="text-white">0</strong> (<span id="trnExpectedTeamsLabel" class="text-amber-300">0</span> equipos)</span>
+                                    <span>Jugadores inscritos: <strong id="trnPoolCountLabel" class="text-white">0</strong> / <strong id="trnPoolCapLabel" class="text-cyan-300">60</strong> (<span id="trnExpectedTeamsLabel" class="text-amber-300">0</span> equipos)</span>
                                     <button type="button" id="trnBtnStrictBalance" class="px-3 py-1 rounded bg-emerald-500 hover:bg-emerald-400 text-black font-orbitron font-black text-[11px]">
                                         ⚡ Balancear Estricto (≤ 1 PT)
                                     </button>
+                                </div>
+
+                                <div id="trnCapLockBanner" class="hidden rounded-lg bg-amber-950/70 border border-amber-400/60 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-amber-100">
+                                    <span id="trnCapLockText">⚠️ Alcanzaste el tope del pase actual.</span>
+                                    <a id="trnCapUpgradeWaBtn" href="#" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded bg-emerald-500 hover:bg-emerald-400 text-black font-orbitron font-bold text-[10px] shrink-0">
+                                        📲 Ampliar por WhatsApp
+                                    </a>
                                 </div>
 
                                 <div id="trnBalanceResultPreview" class="space-y-2 max-h-[260px] overflow-y-auto pr-1"></div>
@@ -510,7 +695,7 @@
                                     <i class="fa-solid fa-shuffle text-cyan-200"></i>
                                     <span>Mapas</span>
                                 </button>
-                                <button type="button" id="trnBtnLaunch" class="px-5 py-2.5 rounded bg-[#c9a255] hover:bg-[#dfb868] text-black font-orbitron font-black text-xs shadow-lg flex items-center gap-2">
+                                <button type="button" id="trnBtnLaunch" class="ek-btn min-h-[44px] px-5 py-2.5 rounded bg-[#c9a255] hover:bg-[#dfb868] text-black font-orbitron font-black text-xs shadow-lg flex items-center gap-2">
                                     <i class="fa-solid fa-rocket"></i> Lanzar Torneo
                                 </button>
                             </div>
@@ -573,7 +758,11 @@
                             </div>
                             <h2 class="font-hcs font-extrabold text-2xl sm:text-3xl tracking-[0.2em] text-white uppercase">CHAMPIONSHIP BRACKET</h2>
                         </div>
-                        <div class="flex items-center">
+                        <div class="flex flex-wrap items-center gap-2.5">
+                            <span id="trnBracketSponsorPill" class="hidden px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/50 font-orbitron font-bold text-[10px] text-amber-200 uppercase tracking-wider"></span>
+                            <a id="trnBracketStreamBtn" href="#" target="_blank" rel="noopener noreferrer" class="hidden ek-btn px-2.5 py-1 rounded-full bg-rose-600/90 hover:bg-rose-500 text-white font-orbitron font-bold text-[10px] flex items-center gap-1.5">
+                                <span class="w-2 h-2 rounded-full bg-white animate-pulse"></span> Ver Stream en Vivo
+                            </a>
                             <span id="trnBracketHeaderName" class="font-hcs font-semibold text-sm sm:text-base tracking-[0.18em] text-[#c6cbd2] uppercase">HALO MATCH</span>
                         </div>
                     </div>
@@ -584,6 +773,7 @@
                             <span id="trnAdminRoleLabel">Modo Admin Activo — Clic en cualquier llave para editar o mover equipos</span>
                         </span>
                         <div class="flex flex-wrap items-center gap-2">
+                            <button type="button" id="trnBtnDeluxeAwards" class="hidden ek-btn px-2.5 py-1 rounded bg-fuchsia-500/25 hover:bg-fuchsia-500/40 border border-fuchsia-400/60 text-fuchsia-100 font-orbitron font-bold text-[10px]">💎 Premios Deluxe (MVP · Revelación · Clip)</button>
                             <div id="trnAdminMasterControls" class="flex flex-wrap items-center gap-2">
                                 <span id="trnPromoAdminStatus" class="px-2 py-1 rounded bg-black/40 border border-slate-600 text-[10px] font-orbitron text-slate-200">Tráiler: ...</span>
                                 <button type="button" id="trnBtnTogglePromoTrailer" class="px-2.5 py-1 rounded bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-400/60 text-cyan-100 font-orbitron font-bold text-[10px]">🎬 Tráiler</button>
@@ -672,6 +862,135 @@
                 </section>
             </main>
 
+            <!-- POP-UP COMPARADOR DE PASES (EMIL KOWALSKI) -->
+            <div id="trnPassPickerModal" class="ap-modal-backdrop fixed inset-0 bg-black/85 backdrop-blur-md z-[105] hidden items-start md:items-center justify-center p-3 sm:p-5 overflow-y-auto">
+                <div class="ap-modal-panel my-auto max-w-4xl w-full rounded-2xl bg-[#0e131d] border border-slate-700/80 shadow-2xl overflow-hidden">
+                    <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between gap-3 bg-[#111826]">
+                        <div>
+                            <span class="text-[10px] font-orbitron text-[#c9a255] tracking-widest uppercase">PASES OFICIALES HALOMATCH</span>
+                            <h3 class="font-orbitron font-extrabold text-base sm:text-lg text-white">Elige el Pass para tu Torneo</h3>
+                        </div>
+                        <button type="button" id="trnPassPickerCloseBtn" class="ek-btn w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+                    </div>
+
+                    <div class="p-4 sm:p-5 space-y-4">
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5" id="trnArenaPlansGrid">
+                            <div id="trnPlanBtn-pro" data-plan-type="pro" data-selected="true" role="button" tabindex="0" class="ap-card ap-card-pro rounded-2xl p-4 flex flex-col justify-between gap-4 cursor-pointer">
+                                <div class="space-y-3">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <span class="w-9 h-9 rounded-xl bg-cyan-500/15 border border-cyan-400/45 flex items-center justify-center text-cyan-300"><i class="fa-solid fa-bolt text-sm"></i></span>
+                                        <div class="flex items-center gap-1.5">
+                                            <span class="ap-cap-pill px-2.5 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-400/45 text-cyan-200 font-orbitron font-bold text-[10px]">HASTA 60</span>
+                                            <span class="ap-check-dot"><i class="fa-solid fa-check text-[9px]"></i></span>
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <div class="font-orbitron font-extrabold text-base text-white">Pass Pro</div>
+                                        <div class="text-[11px] text-cyan-200/90 mt-0.5">Ideal para ligas y copas rápidas</div>
+                                    </div>
+                                    <ul class="space-y-1.5 text-[11px] text-slate-200 border-t border-slate-800/80 pt-3">
+                                        <li class="flex items-start gap-2"><i class="fa-solid fa-check text-cyan-400 text-[10px] mt-1"></i><span>Hasta <strong>60 jugadores</strong> inscritos</span></li>
+                                        <li class="flex items-start gap-2"><i class="fa-solid fa-check text-cyan-400 text-[10px] mt-1"></i><span>Clave única de 6 dígitos (48h)</span></li>
+                                        <li class="flex items-start gap-2"><i class="fa-solid fa-check text-cyan-400 text-[10px] mt-1"></i><span>Control del bracket (5 clics ocultos)</span></li>
+                                        <li class="flex items-start gap-2"><i class="fa-solid fa-check text-cyan-400 text-[10px] mt-1"></i><span>Balanceo estricto + Mapas + Parcero Bot</span></li>
+                                    </ul>
+                                </div>
+                                <button type="button" data-pick-pass="pro" class="ek-btn w-full py-2 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-400/60 text-cyan-100 font-orbitron font-bold text-xs">Elegir Pass Pro</button>
+                            </div>
+
+                            <div id="trnPlanBtn-legends" data-plan-type="legends" data-selected="false" role="button" tabindex="0" class="ap-card ap-card-legends rounded-2xl p-4 flex flex-col justify-between gap-4 cursor-pointer">
+                                <div class="space-y-3">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <span class="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-400/45 flex items-center justify-center text-amber-300"><i class="fa-solid fa-crown text-sm"></i></span>
+                                        <div class="flex items-center gap-1.5">
+                                            <span class="ap-cap-pill px-2.5 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-200 font-orbitron font-bold text-[10px]">MÁS POPULAR · 100</span>
+                                            <span class="ap-check-dot"><i class="fa-solid fa-check text-[9px]"></i></span>
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <div class="font-orbitron font-extrabold text-base text-white">Pass Legends</div>
+                                        <div class="text-[11px] text-amber-200/90 mt-0.5">Para torneos grandes con marca propia</div>
+                                    </div>
+                                    <ul class="space-y-1.5 text-[11px] text-slate-200 border-t border-slate-800/80 pt-3">
+                                        <li class="flex items-start gap-2"><i class="fa-solid fa-check text-amber-400 text-[10px] mt-1"></i><span>Hasta <strong>100 Spartans</strong> inscritos</span></li>
+                                        <li class="flex items-start gap-2"><i class="fa-solid fa-check text-amber-400 text-[10px] mt-1"></i><span>Todo lo incluido en Pass Pro (48h)</span></li>
+                                        <li class="flex items-start gap-2"><i class="fa-solid fa-star text-amber-400 text-[10px] mt-1"></i><span>Texto <strong>Patrocinador / Clan</strong> en el Bracket</span></li>
+                                        <li class="flex items-start gap-2"><i class="fa-solid fa-star text-amber-400 text-[10px] mt-1"></i><span><strong>Tarjeta Oficial del Campeón</strong> (PNG redes)</span></li>
+                                    </ul>
+                                </div>
+                                <button type="button" data-pick-pass="legends" class="ek-btn w-full py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/60 text-amber-100 font-orbitron font-bold text-xs">Elegir Pass Legends</button>
+                            </div>
+
+                            <div id="trnPlanBtn-deluxe" data-plan-type="deluxe" data-selected="false" role="button" tabindex="0" class="ap-card ap-card-deluxe rounded-2xl p-4 flex flex-col justify-between gap-4 cursor-pointer">
+                                <div class="space-y-3">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <span class="w-9 h-9 rounded-xl bg-fuchsia-500/15 border border-fuchsia-400/45 flex items-center justify-center text-fuchsia-300"><i class="fa-solid fa-gem text-sm"></i></span>
+                                        <div class="flex items-center gap-1.5">
+                                            <span class="ap-cap-pill px-2.5 py-0.5 rounded-full bg-fuchsia-500/25 border border-fuchsia-400/60 text-fuchsia-200 font-orbitron font-bold text-[10px]">MAJOR · +100</span>
+                                            <span class="ap-check-dot"><i class="fa-solid fa-check text-[9px]"></i></span>
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <div class="font-orbitron font-extrabold text-base text-white">Pass Deluxe</div>
+                                        <div class="text-[11px] text-fuchsia-200/90 mt-0.5">Experiencia Major completa sin límites</div>
+                                    </div>
+                                    <ul class="space-y-1.5 text-[11px] text-slate-200 border-t border-slate-800/80 pt-3">
+                                        <li class="flex items-start gap-2"><i class="fa-solid fa-check text-fuchsia-400 text-[10px] mt-1"></i><span><strong>Más de 100 jugadores</strong> (hasta 64 equipos)</span></li>
+                                        <li class="flex items-start gap-2"><i class="fa-solid fa-check text-fuchsia-400 text-[10px] mt-1"></i><span>Todo lo de Legends (Patrocinador + PNG)</span></li>
+                                        <li class="flex items-start gap-2"><i class="fa-solid fa-gem text-fuchsia-400 text-[10px] mt-1"></i><span>Elegir <strong>⭐ MVP, 🚀 Revelación y 🎬 Mejor Clip</strong></span></li>
+                                        <li class="flex items-start gap-2"><i class="fa-solid fa-gem text-fuchsia-400 text-[10px] mt-1"></i><span>Ajustar <strong>PTS del Roster</strong> antes de lanzar torneo</span></li>
+                                        <li class="flex items-start gap-2"><i class="fa-solid fa-gem text-fuchsia-400 text-[10px] mt-1"></i><span>Botón <strong>🔴 Ver Stream en Vivo</strong> en el Bracket</span></li>
+                                    </ul>
+                                </div>
+                                <button type="button" data-pick-pass="deluxe" class="ek-btn w-full py-2 rounded-xl bg-fuchsia-500/25 hover:bg-fuchsia-500/40 border border-fuchsia-400/70 text-fuchsia-100 font-orbitron font-bold text-xs">Elegir Pass Deluxe</button>
+                            </div>
+                        </div>
+
+                        <div class="ap-pin-panel rounded-xl p-3 flex flex-wrap items-center justify-between gap-2.5 text-xs">
+                            <span class="text-slate-300">Al solicitar tu clave por WhatsApp recibirás el valor del pase, tu <strong class="text-amber-300 font-mono" id="trnModalIdLabel">TRN-XXXXXX</strong> y los datos de pago.</span>
+                            <a id="trnModalWaBtn" href="#" target="_blank" rel="noopener noreferrer" class="ap-cta-wa px-3.5 py-2 rounded-lg text-black font-orbitron font-extrabold text-[11px] flex items-center gap-1.5 shrink-0">
+                                <i class="fa-brands fa-whatsapp text-sm"></i> Solicitar Clave por WhatsApp
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- MODAL PREMIOS PASS DELUXE (MVP, JUGADOR REVELACIÓN Y MEJOR CLIP) -->
+            <div id="trnDeluxeAwardsModal" class="fixed inset-0 bg-black/85 backdrop-blur-sm z-[105] hidden items-center justify-center p-4">
+                <div class="max-w-md w-full rounded-2xl bg-[#13161b] border-2 border-fuchsia-400/75 p-5 shadow-2xl space-y-3.5">
+                    <div class="flex items-center justify-between border-b border-slate-700 pb-2.5">
+                        <div>
+                            <span class="text-[10px] font-orbitron text-fuchsia-300 uppercase tracking-wider">EXCLUSIVO PASS DELUXE</span>
+                            <h3 class="font-orbitron font-bold text-sm text-white">💎 Premios Oficiales del Torneo</h3>
+                        </div>
+                        <button type="button" id="trnDeluxeAwardsCloseBtn" class="ek-btn w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+                    </div>
+                    <div class="space-y-3 text-xs">
+                        <div>
+                            <label class="block text-[10px] font-orbitron text-amber-300 mb-1">⭐ MVP DEL TORNEO</label>
+                            <select id="trnDeluxeMvpSelect" class="w-full px-3 py-2 rounded-lg bg-[#0b0d10] border border-slate-700 text-xs text-white outline-none focus:border-fuchsia-400"></select>
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-orbitron text-cyan-300 mb-1">🚀 JUGADOR REVELACIÓN</label>
+                            <select id="trnDeluxeRevSelect" class="w-full px-3 py-2 rounded-lg bg-[#0b0d10] border border-slate-700 text-xs text-white outline-none focus:border-fuchsia-400"></select>
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-orbitron text-fuchsia-300 mb-1">🎬 ENLACE DEL MEJOR CLIP DEL TORNEO</label>
+                            <input id="trnDeluxeClipUrl" type="url" maxlength="300" placeholder="https://xboxclips.co/... o twitch.tv/..." class="w-full px-3 py-2 rounded-lg bg-[#0b0d10] border border-slate-700 text-xs text-white outline-none focus:border-fuchsia-400">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-orbitron text-slate-400 mb-1">TÍTULO DEL CLIP (OPCIONAL)</label>
+                            <input id="trnDeluxeClipTitle" type="text" maxlength="100" placeholder="Ej: Overkill en Grand Final" class="w-full px-3 py-2 rounded-lg bg-[#0b0d10] border border-slate-700 text-xs text-white outline-none focus:border-fuchsia-400">
+                        </div>
+                    </div>
+                    <div class="flex justify-end gap-2 pt-2 border-t border-slate-700">
+                        <button type="button" id="trnDeluxeAwardsCancelBtn" class="ek-btn px-3.5 py-2 rounded-lg bg-slate-800 text-xs text-slate-300">Cancelar</button>
+                        <button type="button" id="trnDeluxeAwardsSaveBtn" class="ek-btn px-4 py-2 rounded-lg bg-fuchsia-500 hover:bg-fuchsia-400 text-black font-orbitron font-black text-xs">Guardar Premios</button>
+                    </div>
+                </div>
+            </div>
+
             <!-- MODAL TÁCTICO DE EQUIPO -->
             <div id="trnTacticalModal" class="fixed inset-0 bg-black/85 backdrop-blur-sm z-[100] hidden items-center justify-center p-4">
                 <div class="max-w-lg w-full rounded-xl bg-[#13161b] border-2 border-[#c9a255] p-5 shadow-2xl space-y-3">
@@ -693,10 +1012,10 @@
             <div id="trnAdminAuthModal" class="fixed inset-0 bg-black/85 backdrop-blur-sm z-[100] hidden items-center justify-center p-4">
                 <div class="max-w-sm w-full rounded-xl bg-[#13161b] border border-[#c9a255] p-5 shadow-2xl space-y-3">
                     <div class="flex items-center justify-between border-b border-slate-700 pb-2">
-                        <h3 class="font-orbitron font-bold text-sm text-[#facc15]">ACCESO ADMIN TORNEO</h3>
+                        <h3 class="font-orbitron font-bold text-sm text-[#facc15]">CONTROL DEL BRACKET</h3>
                         <button type="button" id="trnAdminAuthCloseBtn" class="w-7 h-7 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
                     </div>
-                    <input id="trnAdminPassInput" type="password" placeholder="Clave maestra o código temporal (6 dígitos)..." class="w-full px-3 py-2 rounded bg-[#0b0d10] border border-slate-700 text-xs text-white focus:border-[#c9a255] outline-none">
+                    <input id="trnAdminPassInput" type="password" placeholder="Clave de 6 dígitos o clave maestra..." class="w-full px-3 py-2 rounded bg-[#0b0d10] border border-slate-700 text-xs text-white focus:border-[#c9a255] outline-none">
                     <div id="trnAdminAuthError" class="hidden text-xs text-rose-300"></div>
                     <div class="flex justify-end gap-2">
                         <button type="button" id="trnAdminAuthCancelBtn" class="px-3 py-1.5 rounded bg-slate-800 text-xs text-slate-300">Cancelar</button>
@@ -807,9 +1126,73 @@
         });
 
         document.getElementById('trnBtnSelectAllRoster').onclick = () => {
-            (window.roster || []).forEach(p => state.selectedRosterIds.add(p.id));
+            const planCfg = getArenaPlanConfig(state.cfg.planType);
+            const maxPlayers = Number(planCfg.maxPlayers || 16);
+            const rosterList = Array.isArray(window.roster) ? window.roster : [];
+            let added = 0;
+            for (const p of rosterList) {
+                if (getPlayersPool().length >= maxPlayers) break;
+                if (!state.selectedRosterIds.has(p.id)) {
+                    state.selectedRosterIds.add(p.id);
+                    added++;
+                }
+            }
+            if (getPlayersPool().length >= maxPlayers && rosterList.length + state.guests.length > maxPlayers) {
+                notify(`Tope de ${planCfg.name} (${maxPlayers === 999 ? '+100' : maxPlayers} jugadores) alcanzado. Amplía tu pase para sumar más.`, 'warning');
+            } else if (added > 0) {
+                notify(`${added} jugadores seleccionados.`, 'info');
+            }
             renderRosterChips();
         };
+
+        document.getElementById('trnBtnOpenPassModal')?.addEventListener('click', openPassPickerModal);
+        document.getElementById('trnPassPickerCloseBtn')?.addEventListener('click', closePassPickerModal);
+        document.getElementById('trnPassPickerModal')?.addEventListener('click', (e) => {
+            if (e.target && e.target.id === 'trnPassPickerModal') closePassPickerModal();
+        });
+        document.querySelectorAll('[data-pick-pass]').forEach(btn => {
+            btn.onclick = (e) => {
+                e.stopPropagation();
+                setCfg('planType', btn.getAttribute('data-pick-pass'));
+                closePassPickerModal();
+            };
+        });
+        document.querySelectorAll('[data-plan-type]').forEach(btn => {
+            btn.onclick = () => setCfg('planType', btn.getAttribute('data-plan-type'));
+        });
+
+        document.getElementById('trnBtnDeluxeAwards')?.addEventListener('click', openDeluxeAwardsModal);
+        document.getElementById('trnDeluxeAwardsCloseBtn')?.addEventListener('click', () => toggleModal('trnDeluxeAwardsModal', false));
+        document.getElementById('trnDeluxeAwardsCancelBtn')?.addEventListener('click', () => toggleModal('trnDeluxeAwardsModal', false));
+        document.getElementById('trnDeluxeAwardsSaveBtn')?.addEventListener('click', saveDeluxeAwards);
+        const nameInp = document.getElementById('trnCfgName');
+        if (nameInp) nameInp.addEventListener('input', () => { refreshArenaPassUI(); updatePoolCounters(); });
+        const idInputEl = document.getElementById('trnCfgId');
+        if (idInputEl) idInputEl.addEventListener('input', () => { refreshArenaPassUI(); updatePoolCounters(); });
+        const pinInp = document.getElementById('trnArenaPinInput');
+        if (pinInp) {
+            pinInp.addEventListener('input', () => {
+                pinInp.value = pinInp.value.replace(/\D/g, '').slice(0, 6);
+                document.getElementById('trnArenaPinError')?.classList.add('hidden');
+                if (state.deluxeVerifiedPin && pinInp.value !== state.deluxeVerifiedPin) {
+                    state.deluxePinVerified = false;
+                    state.deluxeVerifiedPin = '';
+                    refreshArenaPassUI();
+                    renderRosterChips();
+                }
+                if (String(state.cfg.planType || '').toLowerCase() === 'deluxe' && /^\d{6}$/.test(pinInp.value)) {
+                    verifyDeluxePinPreview();
+                }
+            });
+        }
+        document.getElementById('trnBtnVerifyDeluxePin')?.addEventListener('click', verifyDeluxePinPreview);
+        document.getElementById('trnBtnResetDeluxePts')?.addEventListener('click', () => {
+            state.deluxePtsOverrides = {};
+            state.balancedAlternatives = [];
+            document.getElementById('trnBalanceResultPreview').innerHTML = '';
+            renderRosterChips();
+            notify('Puntos restaurados al valor oficial del Roster.', 'info');
+        });
         document.getElementById('trnBtnClearPool').onclick = () => {
             state.selectedRosterIds.clear();
             state.guests = [];
@@ -868,7 +1251,7 @@
                 if (!state.adminKey || state.adminRole !== 'master') return;
                 state.adminNewTournamentUnlocked = true;
                 const idInp = document.getElementById('trnCfgId');
-                if (idInp) idInp.value = `TRN-${Math.floor(1000 + Math.random() * 9000)}`;
+                if (idInp) idInp.value = generateNewTournamentId();
                 syncTournamentNavVisibility();
                 setSubView('create');
             };
@@ -1037,16 +1420,249 @@
                     : 'py-1.5 rounded text-xs font-orbitron font-bold bg-slate-800 text-slate-300 border border-slate-700';
             });
         }
+        if (key === 'planType') {
+            refreshArenaPassUI();
+        }
         updatePoolCounters();
+    }
+
+    function openPassPickerModal() {
+        const modal = document.getElementById('trnPassPickerModal');
+        if (!modal) return;
+        refreshArenaPassUI();
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        requestAnimationFrame(() => { modal.dataset.open = 'true'; });
+    }
+
+    function closePassPickerModal() {
+        const modal = document.getElementById('trnPassPickerModal');
+        if (!modal) return;
+        modal.dataset.open = 'false';
+        setTimeout(() => {
+            if (modal.dataset.open !== 'true') {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            }
+        }, 160);
+    }
+
+    function refreshArenaPassUI() {
+        const planType = String(state.cfg.planType || 'pro').toLowerCase();
+        const planCfg = getArenaPlanConfig(planType);
+        ['pro', 'legends', 'deluxe'].forEach(p => {
+            const btn = document.getElementById(`trnPlanBtn-${p}`);
+            if (!btn) return;
+            const active = p === planType;
+            btn.dataset.selected = active ? 'true' : 'false';
+            btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+        });
+
+        // Actualizar barra compacta de 1. Crear
+        const bar = document.getElementById('trnSelectedPassBar');
+        const iconEl = document.getElementById('trnSelectedPassIcon');
+        const titleEl = document.getElementById('trnSelectedPassTitle');
+        const capEl = document.getElementById('trnSelectedPassCap');
+        const sumEl = document.getElementById('trnSelectedPassSummary');
+        const metaByTier = {
+            pro: {
+                cardCls: 'ap-card ap-card-pro rounded-xl p-3 flex flex-wrap items-center justify-between gap-3',
+                iconWrapCls: 'w-9 h-9 rounded-lg bg-cyan-500/15 border border-cyan-400/45 flex items-center justify-center text-cyan-300 shrink-0',
+                iconHtml: '<i class="fa-solid fa-bolt text-sm"></i>',
+                capCls: 'ap-cap-pill px-2 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-400/45 text-cyan-200 font-orbitron font-bold text-[10px]',
+                capTxt: 'HASTA 60',
+                summary: 'Hasta 60 jugadores · Clave única 48h · Control del bracket (5 clics)'
+            },
+            legends: {
+                cardCls: 'ap-card ap-card-legends rounded-xl p-3 flex flex-wrap items-center justify-between gap-3',
+                iconWrapCls: 'w-9 h-9 rounded-lg bg-amber-500/15 border border-amber-400/45 flex items-center justify-center text-amber-300 shrink-0',
+                iconHtml: '<i class="fa-solid fa-crown text-sm"></i>',
+                capCls: 'ap-cap-pill px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-200 font-orbitron font-bold text-[10px]',
+                capTxt: 'HASTA 100',
+                summary: 'Hasta 100 jugadores · Patrocinador en Bracket · Tarjeta Oficial del Campeón'
+            },
+            deluxe: {
+                cardCls: 'ap-card ap-card-deluxe rounded-xl p-3 flex flex-wrap items-center justify-between gap-3',
+                iconWrapCls: 'w-9 h-9 rounded-lg bg-fuchsia-500/15 border border-fuchsia-400/45 flex items-center justify-center text-fuchsia-300 shrink-0',
+                iconHtml: '<i class="fa-solid fa-gem text-sm"></i>',
+                capCls: 'ap-cap-pill px-2 py-0.5 rounded-full bg-fuchsia-500/25 border border-fuchsia-400/60 text-fuchsia-200 font-orbitron font-bold text-[10px]',
+                capTxt: '+100 ABIERTO',
+                summary: 'Más de 100 jugadores · Ajuste PTS pre-torneo · MVP, Revelación, Clip y Stream'
+            }
+        };
+        if (planType !== 'deluxe') {
+            state.deluxePinVerified = false;
+            state.deluxeVerifiedPin = '';
+        }
+        const m = metaByTier[planType] || metaByTier.pro;
+        if (bar) bar.className = m.cardCls;
+        if (iconEl) { iconEl.className = m.iconWrapCls; iconEl.innerHTML = m.iconHtml; }
+        if (titleEl) titleEl.textContent = planCfg.name;
+        if (capEl) { capEl.className = m.capCls; capEl.textContent = m.capTxt; }
+        if (sumEl) sumEl.textContent = m.summary;
+
+        // Mostrar campos opcionales de Legends / Deluxe
+        const extrasBox = document.getElementById('trnPassExtrasBox');
+        const streamWrap = document.getElementById('trnStreamWrap');
+        if (extrasBox) extrasBox.classList.toggle('hidden', planType === 'pro');
+        if (streamWrap) streamWrap.classList.toggle('hidden', planType !== 'deluxe');
+
+        const pinBox = document.getElementById('trnArenaPinBox');
+        const pinMeta = document.getElementById('trnArenaPinMeta');
+        const pinPlanTitle = document.getElementById('trnArenaPinPlanTitle');
+        const waPinBtn = document.getElementById('trnWhatsappPinBtn');
+        const modalWaBtn = document.getElementById('trnModalWaBtn');
+        const modalIdEl = document.getElementById('trnModalIdLabel');
+        const trnName = (document.getElementById('trnCfgName')?.value || '').trim() || 'MI TORNEO HALO';
+        const trnId = (document.getElementById('trnCfgId')?.value || '').trim().toUpperCase() || 'TRN-XXXXXX';
+
+        const waHref = buildWhatsappUrl(buildArenaWhatsappMessage({ planCfg, trnName, trnId, isUpgrade: false }));
+        if (modalWaBtn) modalWaBtn.href = waHref;
+        if (modalIdEl) modalIdEl.textContent = trnId;
+
+        if (pinBox) {
+            pinBox.classList.remove('hidden');
+            const idBadge = document.getElementById('trnArenaPinIdBadge');
+            if (idBadge) idBadge.textContent = trnId;
+            if (pinPlanTitle) {
+                const colorCls = planType === 'deluxe'
+                    ? 'text-fuchsia-300'
+                    : (planType === 'legends' ? 'text-amber-300' : 'text-cyan-300');
+                if (pinMeta && pinPlanTitle.textContent !== planCfg.name) {
+                    pinMeta.classList.add('ap-morphing');
+                    setTimeout(() => pinMeta.classList.remove('ap-morphing'), 140);
+                }
+                pinPlanTitle.className = colorCls;
+                pinPlanTitle.textContent = planCfg.name;
+            }
+            if (waPinBtn) waPinBtn.href = waHref;
+            const verifyBtn = document.getElementById('trnBtnVerifyDeluxePin');
+            const verifiedBadge = document.getElementById('trnDeluxePinVerifiedBadge');
+            if (verifyBtn) verifyBtn.classList.toggle('hidden', planType !== 'deluxe');
+            if (verifiedBadge) verifiedBadge.classList.toggle('hidden', !(planType === 'deluxe' && state.deluxePinVerified));
+        }
+    }
+
+    async function verifyDeluxePinPreview() {
+        const planType = String(state.cfg.planType || '').toLowerCase();
+        if (planType !== 'deluxe') return;
+        const pin = String(document.getElementById('trnArenaPinInput')?.value || '').trim();
+        const errEl = document.getElementById('trnArenaPinError');
+        if (errEl) errEl.classList.add('hidden');
+        if (!/^\d{6}$/.test(pin)) {
+            if (errEl) {
+                errEl.textContent = '⚠️ Ingresa los 6 dígitos de tu clave Pass Deluxe para habilitar el ajuste de puntos.';
+                errEl.classList.remove('hidden');
+            }
+            return;
+        }
+        try {
+            const res = await fetch('/api/tournament-admin', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'verify_pin_preview', pin, planType: 'deluxe' })
+            });
+            const data = await res.json().catch(() => ({}));
+            if (res.ok && data.ok && data.valid) {
+                state.deluxePinVerified = true;
+                state.deluxeVerifiedPin = pin;
+                refreshArenaPassUI();
+                renderRosterChips();
+                notify('💎 Clave Pass Deluxe verificada. Puedes ajustar PTS antes de lanzar.', 'success');
+            } else {
+                state.deluxePinVerified = false;
+                state.deluxeVerifiedPin = '';
+                refreshArenaPassUI();
+                renderDeluxePtsEditor();
+                if (errEl) {
+                    errEl.textContent = `⛔ ${data?.message || 'Clave Pass Deluxe inválida o ya utilizada.'}`;
+                    errEl.classList.remove('hidden');
+                }
+            }
+        } catch (e) {
+            if (errEl) {
+                errEl.textContent = 'No se pudo validar la clave en este momento.';
+                errEl.classList.remove('hidden');
+            }
+        }
+    }
+
+    function renderDeluxePtsEditor() {
+        const box = document.getElementById('trnDeluxePtsEditorBox');
+        const listEl = document.getElementById('trnDeluxePtsList');
+        if (!box || !listEl) return;
+        const pool = getPlayersPool();
+        const allowed = String(state.cfg.planType || '').toLowerCase() === 'deluxe' && state.deluxePinVerified && pool.length > 0;
+        box.classList.toggle('hidden', !allowed);
+        if (!allowed) {
+            listEl.innerHTML = '';
+            return;
+        }
+        listEl.innerHTML = pool.map(p => {
+            const changed = p.pts !== p.basePts;
+            return `
+            <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-[#0b0d10] border ${changed ? 'border-fuchsia-400/65' : 'border-slate-800'} text-xs">
+                <div class="min-w-0 truncate font-semibold text-white">${safeHtml(p.name)}${changed ? `<span class="ml-1 text-[10px] text-slate-500">(base ${p.basePts})</span>` : ''}</div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <button type="button" data-dlx-pts-dec="${safeHtml(p.id)}" class="ek-btn w-6 h-6 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 font-bold leading-none">−</button>
+                    <span class="w-7 text-center font-mono font-bold ${changed ? 'text-fuchsia-300' : 'text-amber-300'}">${p.pts}</span>
+                    <button type="button" data-dlx-pts-inc="${safeHtml(p.id)}" class="ek-btn w-6 h-6 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 font-bold leading-none">+</button>
+                </div>
+            </div>`;
+        }).join('');
+
+        const adjust = (pid, delta) => {
+            const player = getPlayersPool().find(x => String(x.id) === String(pid));
+            if (!player) return;
+            const next = Math.max(1, Math.min(25, player.pts + delta));
+            if (next === player.basePts) delete state.deluxePtsOverrides[pid];
+            else state.deluxePtsOverrides[pid] = next;
+            state.balancedAlternatives = [];
+            document.getElementById('trnBalanceResultPreview').innerHTML = '';
+            renderRosterChips();
+        };
+        listEl.querySelectorAll('[data-dlx-pts-dec]').forEach(b => {
+            b.onclick = () => adjust(b.getAttribute('data-dlx-pts-dec'), -1);
+        });
+        listEl.querySelectorAll('[data-dlx-pts-inc]').forEach(b => {
+            b.onclick = () => adjust(b.getAttribute('data-dlx-pts-inc'), 1);
+        });
     }
 
     function updatePoolCounters() {
         const pool = getPlayersPool();
         const size = getTeamSize();
+        const planCfg = getArenaPlanConfig(state.cfg.planType);
+        const maxPlayers = Number(planCfg.maxPlayers || 60);
+        const isDeluxe = planCfg.id === 'deluxe' || maxPlayers >= 999;
+
         const cEl = document.getElementById('trnPoolCountLabel');
+        const capEl = document.getElementById('trnPoolCapLabel');
         const tEl = document.getElementById('trnExpectedTeamsLabel');
+        const lockBanner = document.getElementById('trnCapLockBanner');
+        const lockText = document.getElementById('trnCapLockText');
+        const waBtn = document.getElementById('trnCapUpgradeWaBtn');
+
         if (cEl) cEl.textContent = String(pool.length);
+        if (capEl) capEl.textContent = isDeluxe ? '+100 (Pass Deluxe)' : String(maxPlayers);
         if (tEl) tEl.textContent = String(Math.floor(pool.length / size));
+
+        if (lockBanner) {
+            if (!isDeluxe && pool.length >= maxPlayers) {
+                const trnName = (document.getElementById('trnCfgName')?.value || '').trim() || 'MI TORNEO HALO';
+                const trnId = (document.getElementById('trnCfgId')?.value || '').trim().toUpperCase() || 'TRN-XXXXXX';
+                const nextCfg = planCfg.id === 'pro' ? getArenaPlanConfig('legends') : getArenaPlanConfig('deluxe');
+                if (lockText) {
+                    lockText.innerHTML = `🔒 Cupo lleno (<strong>${pool.length}/${maxPlayers}</strong> en ${safeHtml(planCfg.name)}). Amplía a <strong>${safeHtml(nextCfg.name)}</strong>.`;
+                }
+                if (waBtn) {
+                    waBtn.href = buildWhatsappUrl(buildArenaWhatsappMessage({ planCfg: nextCfg, trnName, trnId, isUpgrade: true }));
+                }
+                lockBanner.classList.remove('hidden');
+            } else {
+                lockBanner.classList.add('hidden');
+            }
+        }
     }
 
     function renderRosterChips() {
@@ -1055,18 +1671,30 @@
         const rosterList = Array.isArray(window.roster) ? window.roster : [];
         const rosterChips = rosterList.map(p => {
             const active = state.selectedRosterIds.has(p.id);
-            return `<button type="button" data-roster-id="${p.id}" class="px-2 py-1 rounded text-[11px] font-semibold border transition ${active ? 'bg-amber-500/25 border-[#c9a255] text-amber-100' : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-slate-500'}">${p.name} <span class="text-amber-300">(${p.pts})</span></button>`;
+            const shownPts = getPlayerAdjustedPts(p);
+            const isOverridden = active && shownPts !== (Number(p.pts) || 12);
+            return `<button type="button" data-roster-id="${p.id}" class="px-2 py-1 rounded text-[11px] font-semibold border transition ${active ? (isOverridden ? 'bg-fuchsia-500/20 border-fuchsia-400 text-fuchsia-100' : 'bg-amber-500/25 border-[#c9a255] text-amber-100') : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-slate-500'}">${p.name} <span class="${isOverridden ? 'text-fuchsia-300' : 'text-amber-300'}">(${shownPts})</span></button>`;
         }).join('');
         const guestChips = state.guests.map((g, idx) =>
-            `<button type="button" data-guest-idx="${idx}" class="px-2 py-1 rounded text-[11px] font-semibold border bg-cyan-500/20 border-cyan-400/60 text-cyan-100">${g.name} (${g.pts}) ✕</button>`
+            `<button type="button" data-guest-idx="${idx}" class="px-2 py-1 rounded text-[11px] font-semibold border bg-cyan-500/20 border-cyan-400/60 text-cyan-100">${g.name} (${getPlayerAdjustedPts(g)}) ✕</button>`
         ).join('');
         grid.innerHTML = rosterChips + guestChips || '<span class="text-xs text-slate-400">Sin jugadores en Roster aún.</span>';
 
         grid.querySelectorAll('[data-roster-id]').forEach(btn => {
             btn.onclick = () => {
                 const id = btn.getAttribute('data-roster-id');
-                if (state.selectedRosterIds.has(id)) state.selectedRosterIds.delete(id);
-                else state.selectedRosterIds.add(id);
+                if (state.selectedRosterIds.has(id)) {
+                    state.selectedRosterIds.delete(id);
+                } else {
+                    const planCfg = getArenaPlanConfig(state.cfg.planType);
+                    const maxPlayers = Number(planCfg.maxPlayers || 16);
+                    if (getPlayersPool().length >= maxPlayers) {
+                        notify(`🔒 Límite de ${planCfg.name} (${maxPlayers} jugadores) alcanzado. Solicita ampliación por WhatsApp.`, 'warning');
+                        updatePoolCounters();
+                        return;
+                    }
+                    state.selectedRosterIds.add(id);
+                }
                 renderRosterChips();
             };
         });
@@ -1077,6 +1705,8 @@
                 renderRosterChips();
             };
         });
+        refreshArenaPassUI();
+        renderDeluxePtsEditor();
         updatePoolCounters();
     }
 
@@ -1090,10 +1720,22 @@
             return;
         }
 
+        const planCfg = getArenaPlanConfig(state.cfg.planType);
+        const maxPlayers = Number(planCfg.maxPlayers || 16);
+        if (getPlayersPool().length >= maxPlayers) {
+            notify(`🔒 Cupo lleno (${getPlayersPool().length}/${maxPlayers}) en ${planCfg.name}. Amplía tu pase por WhatsApp.`, 'warning');
+            updatePoolCounters();
+            return;
+        }
+
         // Si ya existe en el Roster Oficial, seleccionarlo sin duplicar
         const norm = rawTag.toLowerCase();
         const existingRoster = (Array.isArray(window.roster) ? window.roster : []).find(p => String(p.name || '').toLowerCase() === norm);
         if (existingRoster) {
+            if (!state.selectedRosterIds.has(existingRoster.id) && getPlayersPool().length >= maxPlayers) {
+                notify(`🔒 Cupo lleno (${maxPlayers}) en ${planCfg.name}.`, 'warning');
+                return;
+            }
             state.selectedRosterIds.add(existingRoster.id);
             inp.value = '';
             if (statusBox) {
@@ -1133,6 +1775,10 @@
                             </div>
                         </div>`;
                     document.getElementById('trnFallbackAddBtn').onclick = () => {
+                        if (getPlayersPool().length >= Number(getArenaPlanConfig(state.cfg.planType).maxPlayers || 16)) {
+                            notify('🔒 Cupo lleno para este pase. Solicita ampliación por WhatsApp.', 'warning');
+                            return;
+                        }
                         const pts = Math.max(1, Math.min(25, Number(document.getElementById('trnFallbackPtsInp')?.value) || 12));
                         state.guests.push({ id: `recruit_${Date.now()}`, name: rawTag, pts, rank: 'MANUAL' });
                         inp.value = '';
@@ -1143,6 +1789,10 @@
                 return;
             }
 
+            if (getPlayersPool().length >= Number(getArenaPlanConfig(state.cfg.planType).maxPlayers || 16)) {
+                notify('🔒 Cupo lleno para este pase. Amplía por WhatsApp para agregar más.', 'warning');
+                return;
+            }
             const pts = Math.max(1, Math.min(25, Math.round(Number(stats.pts) || 12)));
             const rank = stats.rank || 'B';
             const finalName = stats.gamertag || rawTag;
@@ -1163,8 +1813,15 @@
     function runStrictBalance() {
         const box = document.getElementById('trnBalanceResultPreview');
         if (!window.HaloTournamentEngine) return;
+        const pool = getPlayersPool();
+        const planCfg = getArenaPlanConfig(state.cfg.planType);
+        if (planCfg.id !== 'deluxe' && pool.length > planCfg.maxPlayers) {
+            state.balancedAlternatives = [];
+            box.innerHTML = `<div class="p-3 rounded bg-rose-950/70 border border-rose-400/50 text-xs text-rose-200">🔒 Tu selección (${pool.length} jugadores) supera el límite de ${safeHtml(planCfg.name)} (${planCfg.maxPlayers} máx). Reduce jugadores o cambia a un Pass superior.</div>`;
+            return;
+        }
         try {
-            const res = window.HaloTournamentEngine.balanceTournamentTeams(getPlayersPool(), state.cfg.format);
+            const res = window.HaloTournamentEngine.balanceTournamentTeams(pool, state.cfg.format);
             state.balancedAlternatives = Array.isArray(res) ? res : (res?.alternatives || []);
             state.selectedAlternativeIdx = 0;
             if (!state.balancedAlternatives.length) {
@@ -1382,63 +2039,215 @@
         return canvas.toDataURL('image/jpeg', 0.88);
     }
 
+    async function checkTournamentIdExists(trnId) {
+        const cleanId = String(trnId || '').trim().toUpperCase();
+        if (!cleanId) return false;
+        const ctx = await ensureFirestoreContext();
+        if (ctx) {
+            try {
+                const ref = ctx.fsMod.doc(ctx.db, ...`${TOURNAMENTS_COL}/${cleanId}`.split('/'));
+                const snap = await ctx.fsMod.getDoc(ref);
+                if (snap.exists()) return true;
+            } catch (e) {}
+        }
+        const restBase = window.FIRESTORE_REST_BASE;
+        if (restBase) {
+            try {
+                const r = await fetch(`${restBase}/${TOURNAMENTS_COL}/${encodeURIComponent(cleanId)}?t=${Date.now()}`, { cache: 'no-store' });
+                if (r.ok) return true;
+            } catch (e) {}
+        }
+        return false;
+    }
+
+    async function ensureUniqueTournamentId(preferredId) {
+        let candidate = String(preferredId || '').trim().toUpperCase();
+        if (!/^TRN-[A-Z0-9]{4,8}$/.test(candidate)) {
+            candidate = generateNewTournamentId();
+        }
+        for (let i = 0; i < 6; i++) {
+            const exists = await checkTournamentIdExists(candidate);
+            if (!exists) return candidate;
+            candidate = generateNewTournamentId();
+        }
+        return candidate;
+    }
+
+    async function syncDeluxeOfficialRosterPts() {
+        const overrides = state.deluxePtsOverrides || {};
+        const entries = Object.entries(overrides);
+        if (!entries.length || !Array.isArray(window.roster)) return 0;
+        let updatedCount = 0;
+        for (const [pid, rawPts] of entries) {
+            const player = window.roster.find(p => String(p.id) === String(pid));
+            if (!player) continue;
+            const nextPts = Math.max(1, Math.min(25, Math.round(Number(rawPts))));
+            if (nextPts === Number(player.pts)) continue;
+            player.pts = nextPts;
+            if (typeof window.calculateRankFromPts === 'function') {
+                player.rank = window.calculateRankFromPts(nextPts);
+            }
+            updatedCount++;
+            if (typeof window.saveRosterToCloud === 'function' && typeof window.normalizeSpartanKey === 'function') {
+                try {
+                    await window.saveRosterToCloud(null, window.normalizeSpartanKey(player.name), player);
+                } catch (e) {}
+            }
+        }
+        if (updatedCount > 0) {
+            try { window.renderRoster?.(); } catch (e) {}
+            try { window.updateBalancedTeamsUI?.(); } catch (e) {}
+        }
+        return updatedCount;
+    }
+
     async function launchTournament() {
+        const pool = getPlayersPool();
+        const planType = String(state.cfg.planType || 'casual').toLowerCase();
+        const planCfg = getArenaPlanConfig(planType);
+
+        if (planCfg.id !== 'deluxe' && pool.length > planCfg.maxPlayers) {
+            notify(`🔒 Superas el límite de ${planCfg.name} (${pool.length}/${planCfg.maxPlayers}). Amplía tu pase primero.`, 'error');
+            return;
+        }
+
         if (!state.balancedAlternatives.length) {
             runStrictBalance();
             if (!state.balancedAlternatives.length) return;
         }
+
         const alt = state.balancedAlternatives[state.selectedAlternativeIdx];
         const name = (document.getElementById('trnCfgName')?.value || '').trim() || 'MANSALVAS MAJOR OPEN';
-        const id = ((document.getElementById('trnCfgId')?.value || '').trim() || `TRN-${Math.floor(1000 + Math.random() * 9000)}`).toUpperCase();
+        const pinErrEl = document.getElementById('trnArenaPinError');
+        if (pinErrEl) pinErrEl.classList.add('hidden');
 
-        const bracket = window.HaloTournamentEngine.generateBracket(alt.teams, {
-            elimination: state.cfg.elimination,
-            bestOf: state.cfg.bestOf
-        });
-
-        const phaseMaps = await drawTournamentPhaseMaps(false);
-
-        state.activeTournament = {
-            id,
-            name,
-            format: state.cfg.format,
-            bestOf: state.cfg.bestOf,
-            elimination: state.cfg.elimination,
-            teams: alt.teams,
-            bracket,
-            matches: bracket.matches,
-            winners: [],
-            phaseMaps,
-            sessions: {},
-            createdAt: Date.now()
-        };
-
-        document.getElementById('trnTopBadge').textContent = `${id} • ${alt.teams.length} Equipos`;
-        try {
-            const url = new URL(window.location.href);
-            url.searchParams.set('torneo', id);
-            url.searchParams.delete('view');
-            window.history.replaceState(null, '', url.toString());
-        } catch (e) {}
-
-        state.adminNewTournamentUnlocked = false;
-        try {
-            if (window.localStorage) {
-                window.localStorage.setItem('unsc_locked_tournament_id', id);
-                window.localStorage.setItem('unsc_created_tournament_id', id);
+        let adminPin = null;
+        let pinExpiresAt = null;
+        if (planCfg.requiresPin) {
+            const rawPin = String(document.getElementById('trnArenaPinInput')?.value || '').trim();
+            if (!/^\d{6}$/.test(rawPin)) {
+                if (pinErrEl) {
+                    pinErrEl.textContent = '⚠️ Ingresa tu clave numérica de 6 dígitos para activar este Pass.';
+                    pinErrEl.classList.remove('hidden');
+                }
+                notify('Ingresa la clave numérica de 6 dígitos para este Pass.', 'warning');
+                return;
             }
-        } catch (e) {}
+            adminPin = rawPin;
+        }
+
+        const launchBtn = document.getElementById('trnBtnLaunch');
+        if (launchBtn) launchBtn.disabled = true;
+
         try {
-            window.history.replaceState({}, '', `?torneo=${encodeURIComponent(id)}`);
-        } catch (e) {}
-        lockBrowserBackNavigation();
-        try {
-            await saveTournamentToFirestore(state.activeTournament);
-        } catch (e) {}
-        subscribeTournamentRealtime(id);
-        syncTournamentNavVisibility();
-        setSubView('bracket');
-        dispatchTournamentToDiscord();
+            const rawId = (document.getElementById('trnCfgId')?.value || '').trim().toUpperCase();
+            const id = await ensureUniqueTournamentId(rawId);
+            const idInp = document.getElementById('trnCfgId');
+            if (idInp) idInp.value = id;
+
+            if (planCfg.requiresPin && adminPin) {
+                const actRes = await fetch('/api/tournament-admin', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        action: 'activate_pin',
+                        pin: adminPin,
+                        planType: planCfg.id,
+                        tournamentId: id,
+                        tournamentName: name
+                    })
+                });
+                const actData = await actRes.json().catch(() => ({}));
+                if (!actRes.ok || !actData.ok) {
+                    const errMsg = actData?.message || 'Clave de 6 dígitos inválida o ya utilizada en otro torneo.';
+                    if (pinErrEl) {
+                        pinErrEl.textContent = `⛔ ${errMsg}`;
+                        pinErrEl.classList.remove('hidden');
+                    }
+                    notify(errMsg, 'error');
+                    return;
+                }
+                pinExpiresAt = actData.pinExpiresAt || (Date.now() + 48 * 3600 * 1000);
+            }
+
+            if (planCfg.id === 'deluxe' && state.deluxePinVerified) {
+                const syncedCnt = await syncDeluxeOfficialRosterPts();
+                if (syncedCnt > 0) {
+                    notify(`💎 ${syncedCnt} ${syncedCnt === 1 ? 'jugador actualizado' : 'jugadores actualizados'} en el Roster Oficial.`, 'success');
+                }
+            }
+
+            const bracket = window.HaloTournamentEngine.generateBracket(alt.teams, {
+                elimination: state.cfg.elimination,
+                bestOf: state.cfg.bestOf
+            });
+
+            const phaseMaps = await drawTournamentPhaseMaps(false);
+
+            const sponsorText = (planCfg.id === 'legends' || planCfg.id === 'deluxe')
+                ? String(document.getElementById('trnSponsorInput')?.value || '').trim().slice(0, 80)
+                : '';
+            const streamUrl = planCfg.id === 'deluxe'
+                ? safeHttpUrl(document.getElementById('trnStreamUrlInput')?.value || '')
+                : '';
+
+            state.activeTournament = {
+                id,
+                name,
+                format: state.cfg.format,
+                bestOf: state.cfg.bestOf,
+                elimination: state.cfg.elimination,
+                planType: planCfg.id,
+                maxPlayers: planCfg.maxPlayers,
+                adminPin,
+                pinExpiresAt,
+                sponsorText: sponsorText || null,
+                streamUrl: streamUrl || null,
+                deluxeAwards: null,
+                registeredPlayers: pool.map(p => String(p.name || p.gamertag || '')).filter(Boolean),
+                teams: alt.teams,
+                bracket,
+                matches: bracket.matches,
+                winners: [],
+                phaseMaps,
+                sessions: {},
+                createdAt: Date.now()
+            };
+
+            document.getElementById('trnTopBadge').textContent = `${id} • ${alt.teams.length} Equipos`;
+            try {
+                const url = new URL(window.location.href);
+                url.searchParams.set('torneo', id);
+                url.searchParams.delete('view');
+                window.history.replaceState(null, '', url.toString());
+            } catch (e) {}
+
+            state.adminNewTournamentUnlocked = false;
+            // Bloqueo definitivo tras lanzar torneo: ya no se pueden editar puntos del roster
+            state.deluxePinVerified = false;
+            state.deluxeVerifiedPin = '';
+            state.deluxePtsOverrides = {};
+            document.getElementById('trnDeluxePtsEditorBox')?.classList.add('hidden');
+            try {
+                if (window.localStorage) {
+                    window.localStorage.setItem('unsc_locked_tournament_id', id);
+                    window.localStorage.setItem('unsc_created_tournament_id', id);
+                }
+            } catch (e) {}
+            try {
+                window.history.replaceState({}, '', `?torneo=${encodeURIComponent(id)}`);
+            } catch (e) {}
+            lockBrowserBackNavigation();
+            try {
+                await saveTournamentToFirestore(state.activeTournament);
+            } catch (e) {}
+            subscribeTournamentRealtime(id);
+            syncTournamentNavVisibility();
+            setSubView('bracket');
+            dispatchTournamentToDiscord();
+        } finally {
+            if (launchBtn) launchBtn.disabled = false;
+        }
     }
 
     async function dispatchTournamentToDiscord() {
@@ -1546,6 +2355,26 @@
         }
         reconcileTournamentBracketState(t);
         document.getElementById('trnBracketHeaderName').textContent = `${t.name} • ${t.id}`;
+        const sponsorEl = document.getElementById('trnBracketSponsorPill');
+        if (sponsorEl) {
+            if (t.sponsorText && (t.planType === 'legends' || t.planType === 'deluxe')) {
+                sponsorEl.textContent = `PRESENTADO POR ${String(t.sponsorText).toUpperCase()}`;
+                sponsorEl.classList.remove('hidden');
+            } else {
+                sponsorEl.classList.add('hidden');
+            }
+        }
+        const streamBtn = document.getElementById('trnBracketStreamBtn');
+        if (streamBtn) {
+            const validStream = t.planType === 'deluxe' ? safeHttpUrl(t.streamUrl) : '';
+            if (validStream) {
+                streamBtn.href = validStream;
+                streamBtn.classList.remove('hidden');
+            } else {
+                streamBtn.classList.add('hidden');
+            }
+        }
+        refreshAdminPanelUI();
         const query = (document.getElementById('trnBracketSearchInput')?.value || '').trim().toLowerCase();
 
         const matchCardHtml = (m) => {
@@ -1609,6 +2438,19 @@
             try { window.localStorage?.removeItem('unsc_locked_tournament_id'); } catch (e) {}
             syncTournamentNavVisibility();
         }
+        const da = (t.planType === 'deluxe' && t.deluxeAwards && typeof t.deluxeAwards === 'object') ? t.deluxeAwards : null;
+        const daClip = da ? safeHttpUrl(da.bestClipUrl) : '';
+        const deluxeBar = (da && (da.mvpGamertag || da.revelationGamertag || daClip)) ? `
+            <div class="mb-4 p-3 rounded-xl bg-[#130d1e]/95 border border-fuchsia-400/50 flex flex-wrap items-center justify-between gap-2.5 text-xs">
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="font-orbitron font-bold text-[10px] text-fuchsia-300 uppercase tracking-wider">💎 Premios Pass Deluxe:</span>
+                    ${da.mvpGamertag ? `<span class="px-2.5 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-200 font-orbitron font-bold text-[10px]">⭐ MVP: ${safeHtml(da.mvpGamertag)}</span>` : ''}
+                    ${da.revelationGamertag ? `<span class="px-2.5 py-0.5 rounded-full bg-cyan-500/20 border border-cyan-400/50 text-cyan-200 font-orbitron font-bold text-[10px]">🚀 Revelación: ${safeHtml(da.revelationGamertag)}</span>` : ''}
+                </div>
+                ${daClip ? `<a href="${safeHtml(daClip)}" target="_blank" rel="noopener noreferrer" class="ek-btn px-3 py-1 rounded-lg bg-fuchsia-500/25 hover:bg-fuchsia-500/40 border border-fuchsia-400/60 text-fuchsia-100 font-orbitron font-bold text-[10px]">🎬 ${safeHtml(da.bestClipTitle || 'Ver Mejor Clip del Torneo')} →</a>` : ''}
+            </div>` : '';
+
+        const canChampionCard = (t.planType === 'legends' || t.planType === 'deluxe');
         const champBanner = (isFinished && champTeam) ? `
             <div class="mb-4 p-3 rounded-xl bg-gradient-to-r from-[#c9a255]/20 via-[#e8a938]/15 to-[#c9a255]/20 border border-[#e8a938]/70 flex flex-wrap items-center justify-between gap-3">
                 <div class="flex items-center gap-2.5">
@@ -1618,12 +2460,18 @@
                         <div class="text-xs text-white font-semibold">Campeón Oficial: <span class="text-[#facc15]">${safeHtml(champTeam.name)}</span> (${(champTeam.players || []).map(p => safeHtml(p.name || p.gamertag)).join(', ')})</div>
                     </div>
                 </div>
-                <button type="button" data-open-winners-btn="1" class="px-3 py-1.5 rounded-lg bg-[#e8a938] hover:bg-[#facc15] text-black font-orbitron font-bold text-xs shadow transition">
-                    Ver en Winners →
-                </button>
+                <div class="flex flex-wrap items-center gap-2">
+                    ${canChampionCard ? `<button type="button" data-download-champ-card="1" class="ek-btn px-3 py-1.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-400/60 text-cyan-100 font-orbitron font-bold text-xs">📸 Descargar Tarjeta Campeón</button>` : ''}
+                    <button type="button" data-open-winners-btn="1" class="px-3 py-1.5 rounded-lg bg-[#e8a938] hover:bg-[#facc15] text-black font-orbitron font-bold text-xs shadow transition">
+                        Ver en Winners →
+                    </button>
+                </div>
             </div>` : '';
-        treeEl.innerHTML = champBanner + buildSection('WINNERS', winnersRounds) + buildSection('ELIMINATION', elimRounds);
+        treeEl.innerHTML = champBanner + deluxeBar + buildSection('WINNERS', winnersRounds) + buildSection('ELIMINATION', elimRounds);
 
+        treeEl.querySelectorAll('[data-download-champ-card]').forEach(btn => {
+            btn.onclick = () => downloadChampionCardPng(t, champTeam);
+        });
         treeEl.querySelectorAll('[data-open-winners-btn]').forEach(btn => {
             btn.onclick = () => setSubView('winners');
         });
@@ -1713,6 +2561,9 @@
                 document.getElementById('trnAdminBar')?.classList.remove('hidden');
                 return;
             }
+            const isCasual = String(state.activeTournament?.planType || 'casual').toLowerCase() === 'casual';
+            const notice = document.getElementById('trnAdminCausalNotice');
+            if (notice) notice.classList.toggle('hidden', !isCasual);
             document.getElementById('trnAdminAuthError')?.classList.add('hidden');
             const inp = document.getElementById('trnAdminPassInput');
             if (inp) inp.value = '';
@@ -1782,15 +2633,152 @@
         }
 
         bar.classList.remove('hidden');
+        const deluxeBtn = document.getElementById('trnBtnDeluxeAwards');
+        if (deluxeBtn) {
+            const isDeluxeTrn = String(state.activeTournament?.planType || '').toLowerCase() === 'deluxe';
+            deluxeBtn.classList.toggle('hidden', !isDeluxeTrn);
+        }
         if (state.adminRole === 'master') {
             if (label) label.textContent = 'Admin Maestro — Control total (Llaves, Torneos y Tráiler)';
             masterControls?.classList.remove('hidden');
             refreshPromoAdminStatus();
         } else {
-            const rem = state.adminExpiresAt ? formatRemainingHoursMinutes(state.adminExpiresAt) : '6h';
-            if (label) label.textContent = `Operador Temporal Bracket (Expira en ${rem}) — Solo mover equipos y marcadores`;
+            const rem = state.adminExpiresAt ? formatRemainingHoursMinutes(state.adminExpiresAt) : '48h';
+            if (label) label.textContent = `Operador Pass (${rem}) — Mover llaves, reabrir partidas y editar marcadores de este torneo`;
             masterControls?.classList.add('hidden');
         }
+    }
+
+    function openDeluxeAwardsModal() {
+        const t = state.activeTournament;
+        if (!state.adminKey || !t || String(t.planType || '').toLowerCase() !== 'deluxe') return;
+        const allTags = [];
+        const seen = new Set();
+        for (const team of (t.teams || [])) {
+            for (const p of (team.players || [])) {
+                const name = String(p?.name || p?.gamertag || '').trim();
+                const k = name.toLowerCase();
+                if (name && !seen.has(k)) {
+                    seen.add(k);
+                    allTags.push({ name, teamName: team.name || '' });
+                }
+            }
+        }
+        const optsHtml = ['<option value="">-- Sin asignar --</option>'].concat(
+            allTags.map(p => `<option value="${safeHtml(p.name)}">${safeHtml(p.name)}${p.teamName ? ` (${safeHtml(p.teamName)})` : ''}</option>`)
+        ).join('');
+        const mvpSel = document.getElementById('trnDeluxeMvpSelect');
+        const revSel = document.getElementById('trnDeluxeRevSelect');
+        const clipUrlInp = document.getElementById('trnDeluxeClipUrl');
+        const clipTitleInp = document.getElementById('trnDeluxeClipTitle');
+        const cur = t.deluxeAwards || {};
+        if (mvpSel) { mvpSel.innerHTML = optsHtml; mvpSel.value = cur.mvpGamertag || ''; }
+        if (revSel) { revSel.innerHTML = optsHtml; revSel.value = cur.revelationGamertag || ''; }
+        if (clipUrlInp) clipUrlInp.value = cur.bestClipUrl || '';
+        if (clipTitleInp) clipTitleInp.value = cur.bestClipTitle || '';
+        toggleModal('trnDeluxeAwardsModal', true);
+    }
+
+    async function saveDeluxeAwards() {
+        const t = state.activeTournament;
+        if (!state.adminKey || !t || String(t.planType || '').toLowerCase() !== 'deluxe') return;
+        const mvpGamertag = String(document.getElementById('trnDeluxeMvpSelect')?.value || '').trim() || null;
+        const revelationGamertag = String(document.getElementById('trnDeluxeRevSelect')?.value || '').trim() || null;
+        const rawClip = String(document.getElementById('trnDeluxeClipUrl')?.value || '').trim();
+        const bestClipUrl = rawClip ? safeHttpUrl(rawClip) : null;
+        if (rawClip && !bestClipUrl) {
+            notify('El enlace del clip debe iniciar con https:// o http://', 'warning');
+            return;
+        }
+        const bestClipTitle = String(document.getElementById('trnDeluxeClipTitle')?.value || '').trim().slice(0, 100) || null;
+        t.deluxeAwards = { mvpGamertag, revelationGamertag, bestClipUrl, bestClipTitle, updatedAt: Date.now() };
+        if (Array.isArray(t.winners) && t.winners.length > 0) {
+            if (mvpGamertag) { t.winners[0].mvpGamertag = mvpGamertag; t.winners[0].mvpVotes = 0; }
+            if (revelationGamertag) t.winners[0].revelationGamertag = revelationGamertag;
+            else delete t.winners[0].revelationGamertag;
+            if (bestClipUrl) {
+                t.winners[0].bestClipUrl = bestClipUrl;
+                if (bestClipTitle) t.winners[0].bestClipTitle = bestClipTitle;
+            } else {
+                delete t.winners[0].bestClipUrl;
+                delete t.winners[0].bestClipTitle;
+            }
+        }
+        await saveTournamentToFirestore(t);
+        toggleModal('trnDeluxeAwardsModal', false);
+        renderBracketView();
+        notify('💎 Premios Pass Deluxe guardados y sincronizados.', 'success');
+    }
+
+    function downloadChampionCardPng(t, champTeam) {
+        if (!t || !champTeam) return;
+        const canvas = document.createElement('canvas');
+        canvas.width = 1080;
+        canvas.height = 1350;
+        const ctx = canvas.getContext('2d');
+        const grad = ctx.createLinearGradient(0, 0, 1080, 1350);
+        grad.addColorStop(0, '#090d16');
+        grad.addColorStop(0.55, '#111827');
+        grad.addColorStop(1, '#1a1207');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 1080, 1350);
+        ctx.strokeStyle = '#e8a938';
+        ctx.lineWidth = 6;
+        ctx.strokeRect(36, 36, 1008, 1278);
+
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#c9a255';
+        ctx.font = 'bold 28px Orbitron, sans-serif';
+        ctx.fillText('HALOMATCH • CAMPEÓN OFICIAL', 540, 130);
+
+        if (t.sponsorText) {
+            ctx.fillStyle = '#38bdf8';
+            ctx.font = 'bold 24px Orbitron, sans-serif';
+            ctx.fillText(`PRESENTADO POR ${String(t.sponsorText).toUpperCase()}`, 540, 185);
+        }
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 54px Orbitron, sans-serif';
+        ctx.fillText(String(t.name || 'TORNEO HCS').toUpperCase().slice(0, 26), 540, 290);
+
+        ctx.fillStyle = '#facc15';
+        ctx.font = 'bold 34px monospace';
+        ctx.fillText(`${t.id} • ${String(t.format || '4v4').toUpperCase()}`, 540, 355);
+
+        ctx.fillStyle = champTeam.hex || '#e8a938';
+        ctx.fillRect(240, 420, 600, 12);
+
+        ctx.fillStyle = '#facc15';
+        ctx.font = 'bold 68px Orbitron, sans-serif';
+        ctx.fillText(String(champTeam.name || '').toUpperCase(), 540, 540);
+
+        ctx.fillStyle = '#e2e8f0';
+        ctx.font = 'bold 36px sans-serif';
+        const players = (champTeam.players || []).map(p => String(p.name || p.gamertag || '')).filter(Boolean);
+        players.slice(0, 6).forEach((name, idx) => {
+            ctx.fillText(`★ ${name}`, 540, 640 + idx * 62);
+        });
+
+        const da = t.deluxeAwards || {};
+        if (da.mvpGamertag) {
+            ctx.fillStyle = '#fbbf24';
+            ctx.font = 'bold 32px Orbitron, sans-serif';
+            ctx.fillText(`⭐ MVP: ${da.mvpGamertag}`, 540, 1080);
+        }
+        if (da.revelationGamertag) {
+            ctx.fillStyle = '#22d3ee';
+            ctx.font = 'bold 30px Orbitron, sans-serif';
+            ctx.fillText(`🚀 REVELACIÓN: ${da.revelationGamertag}`, 540, 1140);
+        }
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = 'bold 22px Orbitron, sans-serif';
+        ctx.fillText('halomatch.vercel.app', 540, 1255);
+
+        const a = document.createElement('a');
+        a.href = canvas.toDataURL('image/png');
+        a.download = `Campeon-${t.id}.png`;
+        a.click();
+        notify(`📸 Tarjeta oficial descargada: Campeon-${t.id}.png`, 'success');
     }
 
     function startTempAdminExpiryWatcher() {
@@ -1807,7 +2795,7 @@
             }
             if (Date.now() >= state.adminExpiresAt) {
                 exitTournamentAdmin();
-                notify('Tu código temporal de 6 horas expiró. Solicita el nuevo código al administrador.', 'warning');
+                notify('Tu clave de 48 horas expiró para este torneo.', 'warning');
                 return;
             }
             refreshAdminPanelUI();
@@ -1819,7 +2807,8 @@
         const err = document.getElementById('trnAdminAuthError');
         const key = (inp?.value || '').trim();
         if (!key) return;
-        let lastErrorCode = '';
+        let lastErrorMsg = '';
+        const tournamentId = state.activeTournament?.id || '';
         const adminEndpoints = IS_LOCAL_HOST
             ? ['/api/tournament-admin', `${LOCAL_BOT_BASE}/api/tournament/admin-verify`]
             : ['/api/tournament-admin'];
@@ -1828,7 +2817,7 @@
                 const res = await fetch(endpoint, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ key, password: key })
+                    body: JSON.stringify({ action: 'verify_auth', key, password: key, tournamentId })
                 });
                 const data = await res.json();
                 if (res.ok && data.ok) {
@@ -1842,13 +2831,13 @@
                     renderBracketView();
                     return;
                 }
-                if (data?.error) lastErrorCode = data.error;
+                if (data?.message) lastErrorMsg = data.message;
+                else if (data?.error === 'PIN_USED_OTHER_TOURNAMENT') lastErrorMsg = 'Esta clave de 6 dígitos ya fue utilizada en otro torneo';
+                else if (data?.error === 'PIN_EXPIRED' || data?.error === 'TEMP_CODE_EXPIRED') lastErrorMsg = 'Esta clave de 6 dígitos expiró (48 horas).';
             } catch (e) {}
         }
         if (err) {
-            err.textContent = lastErrorCode === 'TEMP_CODE_EXPIRED'
-                ? 'Este código temporal de 6 horas ya expiró.'
-                : 'Clave incorrecta o servidor de verificación no disponible.';
+            err.textContent = lastErrorMsg || 'Clave incorrecta o no corresponde a este torneo.';
             err.classList.remove('hidden');
         }
     }
@@ -1959,8 +2948,19 @@
         box.innerHTML = filtered.map(w => {
             const mvpName = String(w.mvpGamertag || '').trim();
             const mvpVotes = Number(w.mvpVotes) || 0;
+            const revName = String(w.revelationGamertag || '').trim();
+            const clipHref = safeHttpUrl(w.bestClipUrl);
             const mvpBadge = mvpName
                 ? `<div class="mt-2 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded bg-amber-400/20 border border-amber-400/60 text-amber-200 font-orbitron font-bold text-[10px] tracking-wide">⭐ MVP: ${safeHtml(mvpName)}${mvpVotes > 0 ? ` (${mvpVotes} ${mvpVotes === 1 ? 'voto' : 'votos'})` : ''}</div>`
+                : '';
+            const revBadge = revName
+                ? `<div class="mt-2 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded bg-cyan-500/20 border border-cyan-400/60 text-cyan-200 font-orbitron font-bold text-[10px] tracking-wide">🚀 Revelación: ${safeHtml(revName)}</div>`
+                : '';
+            const clipBadge = clipHref
+                ? `<a href="${safeHtml(clipHref)}" target="_blank" rel="noopener noreferrer" class="mt-2 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded bg-fuchsia-500/20 border border-fuchsia-400/60 text-fuchsia-200 hover:bg-fuchsia-500/35 font-orbitron font-bold text-[10px] tracking-wide">🎬 ${safeHtml(w.bestClipTitle || 'Mejor Clip')} →</a>`
+                : '';
+            const awardsWrap = (mvpBadge || revBadge || clipBadge)
+                ? `<div class="flex flex-wrap gap-1.5">${mvpBadge}${revBadge}${clipBadge}</div>`
                 : '';
             return `
             <div class="hcs-winner-row grid grid-cols-12 items-stretch">
@@ -1976,7 +2976,7 @@
                         <div class="flex flex-wrap gap-1.5 mt-1">
                             ${(w.players || []).map(p => `<span class="hcs-player-chip-gold">${p}</span>`).join('')}
                         </div>
-                        ${mvpBadge}
+                        ${awardsWrap}
                     </div>
                 </div>
                 <div class="col-span-4 border-l border-[#e8a938]/55 px-2.5 sm:px-4 py-3 flex flex-col justify-center items-end text-right">

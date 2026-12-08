@@ -184,6 +184,20 @@ export default async function handler(req, res) {
         }
     }
 
+    const planType = String(tournament.planType || 'pro').toLowerCase();
+    const planLabelMap = {
+        casual: 'Casual (Gratis · máx 16)',
+        pro: 'Pass Pro (máx 60)',
+        legends: 'Pass Legends (máx 100)',
+        deluxe: 'Pass Deluxe (+100)'
+    };
+    const planLabel = planLabelMap[planType] || planLabelMap.pro;
+    const maxPlayers = Number(tournament.maxPlayers || (planType === 'deluxe' ? 999 : planType === 'legends' ? 100 : planType === 'pro' ? 60 : 16));
+    const capText = planType === 'deluxe' || maxPlayers >= 999 ? '+100 (Cupo Abierto)' : `${maxPlayers}`;
+    const sponsorLine = tournament.sponsorText ? `🏅 **Presentado por:** ${String(tournament.sponsorText).slice(0, 80)}` : '';
+    const rawStream = String(tournament.streamUrl || '').trim();
+    const streamLine = /^https?:\/\//i.test(rawStream) ? `🔴 **Transmisión en Vivo:** ${rawStream}` : '';
+
     const embed = {
         title: `🏆 ${tournament.name || 'Torneo HCS'} • ${trnId}`,
         url: publicUrl,
@@ -191,10 +205,13 @@ export default async function handler(req, res) {
         description: [
             `🔗 **Consulta aquí el Bracket:** ${publicUrl}`,
             `⚔️ **Formato:** ${tournament.format || '4v4'} • **Serie:** Bo${tournament.bestOf || 3} • **Eliminación:** ${tournament.elimination === 'double' ? 'Doble' : 'Simple'}`,
+            `🎟️ **Pase:** ${planLabel} • **Capacidad:** ${capText} jugadores`,
+            sponsorLine,
+            streamLine,
             '',
-            `🤖 **Reportar resultado al instante con Parcero:** usa los botones **🔗 Vincular Gamertag** y **🎯 Reportar Resultado** aquí abajo (o \`/vincular\` / \`/reportar\`).`,
+            `🤖 **Reportar resultado o inscribirte con Parcero:** usa los botones aquí abajo (o \`/vincular\`, \`/inscribirse\`, \`/reportar\`).`,
             '🎧 **Únete al Discord oficial:** https://discord.gg/3K4PCc3YU'
-        ].join('\n'),
+        ].filter((line, idx, arr) => line !== '' || (idx > 0 && arr[idx - 1] !== '')).join('\n'),
         footer: { text: `UNSC Tac-Balancer V2 • ${trnId}` },
         timestamp: new Date().toISOString()
     };
@@ -209,6 +226,13 @@ export default async function handler(req, res) {
                     label: 'Vincular Gamertag',
                     emoji: { name: '🔗' },
                     custom_id: `parcero_link:${trnId}`
+                },
+                {
+                    type: 2,
+                    style: 3,
+                    label: 'Inscribirme',
+                    emoji: { name: '📝' },
+                    custom_id: `parcero_join:${trnId}`
                 },
                 {
                     type: 2,

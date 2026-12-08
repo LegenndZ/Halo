@@ -107,16 +107,20 @@ rules_version = '2';
 //     - durationDays: number (required, 1..365)
 //     - updatedAt: number (optional)
 //
-// 15. Collection: tournaments/{trnId}
+// 15. Document: tournamentMeta/arenaPassPins  [RIESGO ALTO CONOCIDO]
+//     - pins: map (required, <= 500 entries)
+//     - updatedAt: number (optional)
+//
+// 16. Collection: tournaments/{trnId}
 //     - id: string (required unless legacy payloadJson, 2..64 chars)
 //     - name: string (required unless legacy payloadJson, 1..150 chars)
 //     - format: string (optional, <= 20 chars)
 //     - bestOf: number (optional, 1..15)
 //     - elimination: string (optional, <= 24 chars)
 //     - status: string | null (optional, <= 32 chars)
-//     - teams: list (optional, <= 32 items)
+//     - teams: list (optional, <= 64 items)
 //     - bracket: map (optional, <= 20 fields)
-//     - matches: list (optional, <= 100 items)
+//     - matches: list (optional, <= 160 items)
 //     - winners: list (optional, <= 20 items)
 //     - phaseMaps: map | null (optional, <= 20 entries)
 //     - phaseBannerImages: list (optional, <= 10 items)
@@ -125,11 +129,19 @@ rules_version = '2';
 //     - discordPin: map | null (optional, <= 10 fields)
 //     - createdBy: string | null (optional, <= 64 chars)
 //     - championTeamId: string | null (optional, <= 64 chars)
+//     - planType: string | null (optional, <= 24 chars)
+//     - maxPlayers: number | null (optional, 2..999)
+//     - adminPin: string | null (optional, <= 12 chars)
+//     - pinExpiresAt: number | null (optional)
+//     - registeredPlayers: list (optional, <= 250 items)
+//     - sponsorText: string | null (optional, <= 80 chars)
+//     - streamUrl: string | null (optional, <= 300 chars)
+//     - deluxeAwards: map | null (optional, <= 10 entries)
 //     - createdAt: number (optional)
 //     - updatedAt: number (optional)
 //     - payloadJson: string (optional legacy wrapper, <= 300000 chars)
 //
-// 16. Collection: tournamentWinners/{winnerId}
+// 17. Collection: tournamentWinners/{winnerId}
 //     - entries: list (optional legacy wrapper, <= 200 items)
 //     - tournamentId: string (optional, <= 64 chars)
 //     - tournamentName: string (optional, <= 150 chars)
@@ -145,6 +157,12 @@ rules_version = '2';
 //     - finishedAt: number (optional)
 //     - players: list (optional, <= 20 items)
 //     - winnerPlayers: list (optional, <= 20 items)
+//     - mvpGamertag: string | null (optional, <= 64 chars)
+//     - mvpVotes: number | null (optional)
+//     - revelationGamertag: string | null (optional, <= 64 chars)
+//     - bestClipUrl: string | null (optional, <= 300 chars)
+//     - bestClipTitle: string | null (optional, <= 100 chars)
+//     - sponsorText: string | null (optional, <= 80 chars)
 // =============================================================================
 
 service cloud.firestore {
@@ -458,10 +476,19 @@ service cloud.firestore {
         isValidOptionalNumber(data, 'updatedAt');
     }
 
+    function isValidArenaPassPinsDoc(data) {
+      return data is map &&
+        data.size() <= 10 &&
+        hasRequiredFields(['pins']) &&
+        data.pins is map &&
+        data.pins.size() <= 500 &&
+        isValidOptionalNumber(data, 'updatedAt');
+    }
+
     function isValidTournamentDoc(data, trnId) {
       return isBoundedString(trnId, 2, 64) &&
         data is map &&
-        data.size() <= 35 &&
+        data.size() <= 48 &&
         (
           (('payloadJson' in data) && isBoundedString(data.payloadJson, 2, 300000)) ||
           (hasRequiredFields(['id', 'name']) &&
@@ -472,9 +499,9 @@ service cloud.firestore {
         (!('bestOf' in data) || (data.bestOf is number && data.bestOf >= 1 && data.bestOf <= 15)) &&
         isValidOptionalNullableString(data, 'elimination', 0, 24) &&
         isValidOptionalNullableString(data, 'status', 0, 32) &&
-        isValidOptionalList(data, 'teams', 32) &&
+        isValidOptionalList(data, 'teams', 64) &&
         isValidOptionalNullableMap(data, 'bracket', 20) &&
-        isValidOptionalList(data, 'matches', 100) &&
+        isValidOptionalList(data, 'matches', 160) &&
         isValidOptionalList(data, 'winners', 20) &&
         isValidOptionalNullableMap(data, 'phaseMaps', 20) &&
         isValidOptionalList(data, 'phaseBannerImages', 10) &&
@@ -483,6 +510,14 @@ service cloud.firestore {
         isValidOptionalNullableMap(data, 'discordPin', 10) &&
         isValidOptionalNullableString(data, 'createdBy', 0, 64) &&
         isValidOptionalNullableString(data, 'championTeamId', 0, 64) &&
+        isValidOptionalNullableString(data, 'planType', 0, 24) &&
+        (!('maxPlayers' in data) || data.maxPlayers == null || (data.maxPlayers is number && data.maxPlayers >= 2 && data.maxPlayers <= 999)) &&
+        isValidOptionalNullableString(data, 'adminPin', 0, 12) &&
+        isValidOptionalNullableNumber(data, 'pinExpiresAt') &&
+        isValidOptionalList(data, 'registeredPlayers', 250) &&
+        isValidOptionalNullableString(data, 'sponsorText', 0, 80) &&
+        isValidOptionalNullableString(data, 'streamUrl', 0, 300) &&
+        isValidOptionalNullableMap(data, 'deluxeAwards', 10) &&
         isValidOptionalNullableNumber(data, 'createdAt') &&
         isValidOptionalNullableNumber(data, 'updatedAt');
     }
@@ -490,7 +525,7 @@ service cloud.firestore {
     function isValidWinnerDoc(data, winnerId) {
       return isBoundedString(winnerId, 1, 80) &&
         data is map &&
-        data.size() <= 20 &&
+        data.size() <= 28 &&
         (('entries' in data) || ('tournamentId' in data) || ('teamName' in data) || ('winnerTeamName' in data)) &&
         isValidOptionalList(data, 'entries', 200) &&
         isValidOptionalNullableString(data, 'tournamentId', 0, 64) &&
@@ -506,7 +541,13 @@ service cloud.firestore {
         (!('position' in data) || data.position == null || data.position is number || isBoundedString(data.position, 0, 10)) &&
         isValidOptionalNullableNumber(data, 'finishedAt') &&
         isValidOptionalList(data, 'players', 20) &&
-        isValidOptionalList(data, 'winnerPlayers', 20);
+        isValidOptionalList(data, 'winnerPlayers', 20) &&
+        isValidOptionalNullableString(data, 'mvpGamertag', 0, 64) &&
+        isValidOptionalNullableNumber(data, 'mvpVotes') &&
+        isValidOptionalNullableString(data, 'revelationGamertag', 0, 64) &&
+        isValidOptionalNullableString(data, 'bestClipUrl', 0, 300) &&
+        isValidOptionalNullableString(data, 'bestClipTitle', 0, 100) &&
+        isValidOptionalNullableString(data, 'sponsorText', 0, 80);
     }
 
     // =========================================================================
@@ -633,6 +674,19 @@ service cloud.firestore {
         allow read: if hasPublicRestClientAccess();
         allow create: if hasPublicRestClientAccess() && isValidPromoConfigDoc(request.resource.data);
         allow update: if hasPublicRestClientAccess() && isValidPromoConfigDoc(request.resource.data);
+        allow delete: if false;
+      }
+
+      // RIESGO ALTO CONOCIDO:
+      // `tournamentMeta/arenaPassPins` guarda el registro/estado de PINs del sistema
+      // Halomatch Arena Pass. Lo lee y escribe `api/tournament-admin.js` vía REST sin
+      // Service Account. Sin Service Account no se puede restringir el acceso directo;
+      // un atacante podría leer o sobrescribir los PINs (DoS / suplantación de pases).
+      // Solución futura: Service Account en Vercel y poner `if false` para clientes.
+      match /tournamentMeta/arenaPassPins {
+        allow read: if hasPublicRestClientAccess();
+        allow create: if hasPublicRestClientAccess() && isValidArenaPassPinsDoc(request.resource.data);
+        allow update: if hasPublicRestClientAccess() && isValidArenaPassPinsDoc(request.resource.data);
         allow delete: if false;
       }
 
