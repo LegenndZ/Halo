@@ -25,7 +25,7 @@ const PIN_TTL_MS = 48 * 60 * 60 * 1000;
 
 const ARENA_PLANS = (TEngine && TEngine.ARENA_PASS_PLANS) || {
     casual: { id: 'casual', name: 'Casual', priceCop: 0, maxPlayers: 16, requiresPin: false, allowBracketAdmin: false },
-    pro: { id: 'pro', name: 'Pass Pro', priceCop: 50000, maxPlayers: 60, requiresPin: true, allowBracketAdmin: true },
+    pro: { id: 'pro', name: 'Pass Pro', priceCop: 50000, maxPlayers: 60, requiresPin: true, allowBracketAdmin: false },
     legends: { id: 'legends', name: 'Pass Legends', priceCop: 80000, maxPlayers: 100, requiresPin: true, allowBracketAdmin: true },
     deluxe: { id: 'deluxe', name: 'Pass Deluxe', priceCop: 100000, maxPlayers: 999, requiresPin: true, allowBracketAdmin: true }
 };
@@ -170,11 +170,14 @@ function buildWhatsappKeyMessage(pin, planCfg) {
     const capText = planCfg.maxPlayers >= 999
         ? 'más de 100 jugadores (cupo abierto)'
         : `hasta ${planCfg.maxPlayers} jugadores`;
+    const featureLine = planCfg.allowBracketAdmin
+        ? '⚙️ Desbloquea cupo ampliado y edición de llaves (5 clics ocultos) exclusivamente para tu torneo.'
+        : `⚙️ Desbloquea cupo ampliado (${capText}) + Balanceo y Parcero Bot exclusivamente para tu torneo.`;
     return [
         `🎟️ *HALOMATCH — ${planCfg.name.toUpperCase()}*`,
         `🔑 Clave de 6 dígitos (un solo uso · 48h): *${pin}*`,
         `👥 Cupo habilitado: ${capText}`,
-        `⚙️ Desbloquea cupo ampliado y edición de llaves (5 clics ocultos) exclusivamente para tu torneo.`,
+        featureLine,
         `👉 Ingresa esta clave en *Crear Torneo → ${planCfg.name}* en https://halomatch.vercel.app`
     ].join('\n');
 }
@@ -235,11 +238,12 @@ export default async function handler(req, res) {
                     const trn = await firestoreGetDoc(`tournaments/${encodeURIComponent(tournamentId)}`);
                     if (trn && trn.adminPin && safeEquals(candidate, String(trn.adminPin))) {
                         const pType = String(trn.planType || 'casual').toLowerCase();
-                        if (pType === 'casual') {
+                        const planCfg = ARENA_PLANS[pType] || ARENA_PLANS.pro;
+                        if (!planCfg.allowBracketAdmin) {
                             return res.status(403).json({
                                 ok: false,
-                                error: 'CASUAL_NO_ADMIN_PIN',
-                                message: 'El plan Casual no incluye edición manual del bracket.'
+                                error: 'PLAN_NO_BRACKET_ADMIN',
+                                message: `${planCfg.name} no incluye control manual del bracket (5 clics). Disponible desde Pass Legends.`
                             });
                         }
                         const expiresAt = Number(trn.pinExpiresAt || 0);
@@ -250,7 +254,6 @@ export default async function handler(req, res) {
                                 message: 'Esta clave de 6 dígitos expiró (vigencia máxima de 48 horas).'
                             });
                         }
-                        const planCfg = ARENA_PLANS[pType] || ARENA_PLANS.pro;
                         return res.status(200).json({
                             ok: true,
                             role: 'bracket_operator',

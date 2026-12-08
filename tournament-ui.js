@@ -9,7 +9,7 @@
 
     const FALLBACK_ARENA_PLANS = {
         casual: { id: 'casual', name: 'Casual', priceCop: 0, maxPlayers: 16, requiresPin: false, allowBracketAdmin: false },
-        pro: { id: 'pro', name: 'Pass Pro', priceCop: 50000, maxPlayers: 60, requiresPin: true, allowBracketAdmin: true },
+        pro: { id: 'pro', name: 'Pass Pro', priceCop: 50000, maxPlayers: 60, requiresPin: true, allowBracketAdmin: false },
         legends: { id: 'legends', name: 'Pass Legends', priceCop: 80000, maxPlayers: 100, requiresPin: true, allowBracketAdmin: true },
         deluxe: { id: 'deluxe', name: 'Pass Deluxe', priceCop: 100000, maxPlayers: 999, requiresPin: true, allowBracketAdmin: true }
     };
@@ -591,7 +591,7 @@
                                                 <span id="trnSelectedPassTitle" class="font-orbitron font-bold text-sm text-white">Pass Pro</span>
                                                 <span id="trnSelectedPassCap" class="ap-cap-pill px-2 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-400/45 text-cyan-200 font-orbitron font-bold text-[10px]">HASTA 60</span>
                                             </div>
-                                            <p id="trnSelectedPassSummary" class="text-[11px] text-slate-300 truncate mt-0.5">Hasta 60 jugadores · Clave única 48h · Control del bracket (5 clics)</p>
+                                            <p id="trnSelectedPassSummary" class="text-[11px] text-slate-300 truncate mt-0.5">Hasta 60 jugadores · Clave única 48h · Balanceo estricto + Parcero Bot</p>
                                         </div>
                                     </div>
                                     <button type="button" id="trnBtnOpenPassModal" class="ek-btn min-h-[42px] px-3.5 py-2 rounded-lg bg-slate-800/90 hover:bg-slate-700 border border-slate-600 text-xs font-orbitron font-bold text-amber-300 flex items-center gap-1.5 shrink-0">
@@ -619,7 +619,7 @@
                                                 <span>🔑 Clave de 6 Dígitos · <span id="trnArenaPinPlanTitle" class="text-cyan-300">Pass Pro</span></span>
                                                 <span id="trnArenaPinIdBadge" class="ap-cap-pill px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-400/45 font-mono text-[11px] text-amber-300">TRN-XXXXXX</span>
                                             </div>
-                                            <div class="text-[11px] text-slate-400 mt-0.5">Un solo uso · Vigente 48h exclusivamente para este torneo (cupo + 5 clics ocultos).</div>
+                                            <div class="text-[11px] text-slate-400 mt-0.5">Un solo uso · Vigente 48h exclusivamente para este torneo.</div>
                                         </div>
                                         <a id="trnWhatsappPinBtn" href="#" target="_blank" rel="noopener noreferrer" class="ap-cta-wa px-3.5 py-2 rounded-lg text-black font-orbitron font-extrabold text-[11px] flex items-center gap-1.5 shrink-0">
                                             <i class="fa-brands fa-whatsapp text-sm"></i> Solicitar Clave por WhatsApp
@@ -891,7 +891,6 @@
                                     <ul class="space-y-1.5 text-[11px] text-slate-200 border-t border-slate-800/80 pt-3">
                                         <li class="flex items-start gap-2"><i class="fa-solid fa-check text-cyan-400 text-[10px] mt-1"></i><span>Hasta <strong>60 jugadores</strong> inscritos</span></li>
                                         <li class="flex items-start gap-2"><i class="fa-solid fa-check text-cyan-400 text-[10px] mt-1"></i><span>Clave única de 6 dígitos (48h)</span></li>
-                                        <li class="flex items-start gap-2"><i class="fa-solid fa-check text-cyan-400 text-[10px] mt-1"></i><span>Control del bracket (5 clics ocultos)</span></li>
                                         <li class="flex items-start gap-2"><i class="fa-solid fa-check text-cyan-400 text-[10px] mt-1"></i><span>Balanceo estricto + Mapas + Parcero Bot</span></li>
                                     </ul>
                                 </div>
@@ -914,6 +913,7 @@
                                     <ul class="space-y-1.5 text-[11px] text-slate-200 border-t border-slate-800/80 pt-3">
                                         <li class="flex items-start gap-2"><i class="fa-solid fa-check text-amber-400 text-[10px] mt-1"></i><span>Hasta <strong>100 Spartans</strong> inscritos</span></li>
                                         <li class="flex items-start gap-2"><i class="fa-solid fa-check text-amber-400 text-[10px] mt-1"></i><span>Todo lo incluido en Pass Pro (48h)</span></li>
+                                        <li class="flex items-start gap-2"><i class="fa-solid fa-star text-amber-400 text-[10px] mt-1"></i><span><strong>Control del bracket</strong> (5 clics ocultos)</span></li>
                                         <li class="flex items-start gap-2"><i class="fa-solid fa-star text-amber-400 text-[10px] mt-1"></i><span>Texto <strong>Patrocinador / Clan</strong> en el Bracket</span></li>
                                         <li class="flex items-start gap-2"><i class="fa-solid fa-star text-amber-400 text-[10px] mt-1"></i><span><strong>Tarjeta Oficial del Campeón</strong> (PNG redes)</span></li>
                                     </ul>
@@ -936,7 +936,7 @@
                                     </div>
                                     <ul class="space-y-1.5 text-[11px] text-slate-200 border-t border-slate-800/80 pt-3">
                                         <li class="flex items-start gap-2"><i class="fa-solid fa-check text-fuchsia-400 text-[10px] mt-1"></i><span><strong>Más de 100 jugadores</strong> (hasta 64 equipos)</span></li>
-                                        <li class="flex items-start gap-2"><i class="fa-solid fa-check text-fuchsia-400 text-[10px] mt-1"></i><span>Todo lo de Legends (Patrocinador + PNG)</span></li>
+                                        <li class="flex items-start gap-2"><i class="fa-solid fa-check text-fuchsia-400 text-[10px] mt-1"></i><span>Todo lo de Legends (5 clics + Patrocinador + PNG)</span></li>
                                         <li class="flex items-start gap-2"><i class="fa-solid fa-gem text-fuchsia-400 text-[10px] mt-1"></i><span>Elegir <strong>⭐ MVP, 🚀 Revelación y 🎬 Mejor Clip</strong></span></li>
                                         <li class="flex items-start gap-2"><i class="fa-solid fa-gem text-fuchsia-400 text-[10px] mt-1"></i><span>Ajustar <strong>PTS del Roster</strong> antes de lanzar torneo</span></li>
                                         <li class="flex items-start gap-2"><i class="fa-solid fa-gem text-fuchsia-400 text-[10px] mt-1"></i><span>Botón <strong>🔴 Ver Stream en Vivo</strong> en el Bracket</span></li>
@@ -1471,7 +1471,7 @@
                 iconHtml: '<i class="fa-solid fa-bolt text-sm"></i>',
                 capCls: 'ap-cap-pill px-2 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-400/45 text-cyan-200 font-orbitron font-bold text-[10px]',
                 capTxt: 'HASTA 60',
-                summary: 'Hasta 60 jugadores · Clave única 48h · Control del bracket (5 clics)'
+                summary: 'Hasta 60 jugadores · Clave única 48h · Balanceo estricto + Parcero Bot'
             },
             legends: {
                 cardCls: 'ap-card ap-card-legends rounded-xl p-3 flex flex-wrap items-center justify-between gap-3',
@@ -1479,7 +1479,7 @@
                 iconHtml: '<i class="fa-solid fa-crown text-sm"></i>',
                 capCls: 'ap-cap-pill px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-200 font-orbitron font-bold text-[10px]',
                 capTxt: 'HASTA 100',
-                summary: 'Hasta 100 jugadores · Patrocinador en Bracket · Tarjeta Oficial del Campeón'
+                summary: 'Hasta 100 jugadores · Control del bracket (5 clics) · Patrocinador + PNG'
             },
             deluxe: {
                 cardCls: 'ap-card ap-card-deluxe rounded-xl p-3 flex flex-wrap items-center justify-between gap-3',
@@ -2561,9 +2561,9 @@
                 document.getElementById('trnAdminBar')?.classList.remove('hidden');
                 return;
             }
-            const isCasual = String(state.activeTournament?.planType || 'casual').toLowerCase() === 'casual';
+            const allowPin = Boolean(getArenaPlanConfig(state.activeTournament?.planType).allowBracketAdmin);
             const notice = document.getElementById('trnAdminCausalNotice');
-            if (notice) notice.classList.toggle('hidden', !isCasual);
+            if (notice) notice.classList.toggle('hidden', allowPin);
             document.getElementById('trnAdminAuthError')?.classList.add('hidden');
             const inp = document.getElementById('trnAdminPassInput');
             if (inp) inp.value = '';
