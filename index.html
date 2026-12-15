@@ -167,14 +167,8 @@
                 </button>
             </div>
 
-            <!-- Derecha: Selector 4v4 / 3v3 / 2v2 + Acciones Rápidas -->
-            <div class="order-3 w-full sm:w-auto sm:order-2 sm:ml-auto flex items-center justify-between sm:justify-end gap-1.5 sm:gap-2">
-                <div class="flex items-center bg-[#041122] p-0.5 rounded border border-cyan-500/40 shrink-0">
-                    <button id="btn4v4" type="button" onclick="setMode(8)" class="px-2.5 sm:px-3 py-1 rounded text-xs font-orbitron font-bold bg-cyan-500 text-black shadow">4v4</button>
-                    <button id="btn3v3" type="button" onclick="setMode(6)" class="px-2.5 sm:px-3 py-1 rounded text-xs font-orbitron font-bold text-cyan-300 hover:text-white">3v3</button>
-                    <button id="btn2v2" type="button" onclick="setMode(4)" class="px-2.5 sm:px-3 py-1 rounded text-xs font-orbitron font-bold text-cyan-300 hover:text-white">2v2</button>
-                </div>
-
+            <!-- Derecha: Acciones Rápidas -->
+            <div class="order-3 w-full sm:w-auto sm:order-2 sm:ml-auto flex items-center justify-end gap-1.5 sm:gap-2">
                 <div class="flex items-center gap-1.5 sm:gap-2">
                     <button type="button" data-requires-google="true" onclick="openCoachIAModal()" class="hidden hud-btn px-2.5 sm:px-3 py-1.5 bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/60 text-emerald-200 font-orbitron font-bold text-[11px] flex items-center gap-1.5">
                         <i class="fa-solid fa-brain text-emerald-300"></i>
@@ -2658,19 +2652,6 @@
 
         function setMode(count) {
             maxPlayers = count;
-            const headerBtns = [
-                { id: 'btn4v4', val: 8 },
-                { id: 'btn3v3', val: 6 },
-                { id: 'btn2v2', val: 4 }
-            ];
-            headerBtns.forEach(b => {
-                const el = document.getElementById(b.id);
-                if (!el) return;
-                el.className = (b.val === count)
-                    ? 'px-2.5 sm:px-3 py-1 rounded text-xs font-orbitron font-bold bg-cyan-500 text-black shadow'
-                    : 'px-2.5 sm:px-3 py-1 rounded text-xs font-orbitron font-bold text-cyan-300 hover:text-white';
-            });
-
             const rosterBtns = [
                 { id: 'btnRoster4v4', val: 8 },
                 { id: 'btnRoster3v3', val: 6 },
