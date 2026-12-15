@@ -16,6 +16,7 @@
 
     const STYLE_ID = 'haloHoliday25dStyles';
     const BACKDROP_ID = 'haloHoliday25dBackdrop';
+    const FOREGROUND_SNOW_ID = 'haloHolidaySnowForeground';
     const MOBILE_CARD_ID = 'hh25MobileExplodeCard';
 
     // Geometría normalizada sobre unión de islas (381 x 860) — regla anti-salto visual:
@@ -245,6 +246,14 @@
                 width: 100%;
                 height: 100%;
             }
+            #${FOREGROUND_SNOW_ID} {
+                position: fixed;
+                inset: 0;
+                width: 100%;
+                height: 100%;
+                z-index: 25;
+                pointer-events: none;
+            }
 
             /* Tarjeta compacta 2.5D anti-cruce para Móvil / Tablet (<1200px) */
             #${MOBILE_CARD_ID} {
@@ -394,8 +403,17 @@
             mapLbl.textContent = '❄️ WINTER CONTINGENCY • TEMPORADA NAVIDEÑA (Zeta Halo 2.5D)';
         }
 
+        // Lienzo de nieve en primer plano (z-index: 25, pasa por delante del Roster sin bloquear clics)
+        let fgSnowCanvas = document.getElementById(FOREGROUND_SNOW_ID);
+        if (!fgSnowCanvas) {
+            fgSnowCanvas = document.createElement('canvas');
+            fgSnowCanvas.id = FOREGROUND_SNOW_ID;
+            fgSnowCanvas.setAttribute('aria-hidden', 'true');
+            document.body.appendChild(fgSnowCanvas);
+        }
+
         const mobileCard = buildMobileExplodeCard();
-        initExplodeParallaxAndSnow(root, mobileCard);
+        initExplodeParallaxAndSnow(root, mobileCard, fgSnowCanvas);
     }
 
     function computeScrollExplodeProgress() {
@@ -418,7 +436,7 @@
         return Math.max(0, 1 - (back * back * (3 - 2 * back)));
     }
 
-    function initExplodeParallaxAndSnow(root, mobileCard) {
+    function initExplodeParallaxAndSnow(root, mobileCard, fgSnowCanvas) {
         const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
         const parallaxNodes = Array.from(root.querySelectorAll('[data-depth]'));
@@ -431,6 +449,7 @@
         const mobToggleBtn = document.getElementById('hh25MobToggleBtn');
         const snowCanvas = document.getElementById('haloHolidaySnowCanvas');
         const ctx = snowCanvas ? snowCanvas.getContext('2d') : null;
+        const fgCtx = fgSnowCanvas ? fgSnowCanvas.getContext('2d') : null;
 
         let manualMobileOverride = null; // null = auto scroll, 0 = armado, 1 = despiezado
         if (mobToggleBtn) {
@@ -450,22 +469,36 @@
         let currentExplode = 0;
         let width = window.innerWidth;
         let height = window.innerHeight;
-        let flakes = [];
+        let bgFlakes = [];
+        let fgFlakes = [];
         let rafId = 0;
 
         function createFlakes() {
-            const count = width < 768 ? 26 : 52;
-            flakes = Array.from({ length: count }, (_, idx) => {
-                const isNear = idx % 3 === 0;
+            const bgCount = width < 768 ? 50 : 95;
+            bgFlakes = Array.from({ length: bgCount }, (_, idx) => ({
+                x: Math.random() * width,
+                y: Math.random() * height,
+                r: 0.75 + Math.random() * 1.15,
+                vy: 0.25 + Math.random() * 0.42,
+                vx: 0.08 + Math.random() * 0.16,
+                phase: Math.random() * Math.PI * 2,
+                alpha: 0.22 + Math.random() * 0.26,
+                tint: (idx % 10 === 0) ? '245, 215, 130' : '214, 240, 255'
+            }));
+
+            const fgCount = width < 768 ? 38 : 70;
+            fgFlakes = Array.from({ length: fgCount }, (_, idx) => {
+                const isHeroFlake = idx % 4 === 0;
                 return {
                     x: Math.random() * width,
                     y: Math.random() * height,
-                    r: isNear ? (1.3 + Math.random() * 1.5) : (0.7 + Math.random() * 0.9),
-                    vy: isNear ? (0.42 + Math.random() * 0.4) : (0.18 + Math.random() * 0.25),
-                    vx: isNear ? (0.14 + Math.random() * 0.16) : (0.05 + Math.random() * 0.09),
+                    r: isHeroFlake ? (2.3 + Math.random() * 1.7) : (1.3 + Math.random() * 1.2),
+                    vy: isHeroFlake ? (0.72 + Math.random() * 0.58) : (0.48 + Math.random() * 0.42),
+                    vx: isHeroFlake ? (0.26 + Math.random() * 0.26) : (0.14 + Math.random() * 0.2),
                     phase: Math.random() * Math.PI * 2,
-                    alpha: isNear ? (0.34 + Math.random() * 0.25) : (0.16 + Math.random() * 0.2),
-                    tint: (idx % 9 === 0) ? '245, 215, 130' : '214, 240, 255'
+                    alpha: isHeroFlake ? (0.44 + Math.random() * 0.28) : (0.30 + Math.random() * 0.24),
+                    glow: isHeroFlake,
+                    tint: (idx % 11 === 0) ? '253, 224, 130' : '236, 248, 255'
                 };
             });
         }
@@ -473,11 +506,16 @@
         function resizeCanvas() {
             width = window.innerWidth;
             height = window.innerHeight;
+            const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
             if (snowCanvas) {
-                const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
                 snowCanvas.width = Math.floor(width * dpr);
                 snowCanvas.height = Math.floor(height * dpr);
                 if (ctx) ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            }
+            if (fgSnowCanvas) {
+                fgSnowCanvas.width = Math.floor(width * dpr);
+                fgSnowCanvas.height = Math.floor(height * dpr);
+                if (fgCtx) fgCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
             }
             createFlakes();
         }
@@ -543,6 +581,7 @@
             if (tick % 4 < 0.02 && Date.now() >= HOLIDAY_END_UTC) {
                 window.HALO_HOLIDAY_25D_ACTIVE = false;
                 root.remove();
+                fgSnowCanvas?.remove();
                 mobileCard?.remove();
                 document.getElementById(STYLE_ID)?.remove();
                 if (typeof window.initThreeDroneBackground === 'function') {
@@ -585,23 +624,52 @@
             if (mobPctLabel) mobPctLabel.textContent = `${pct}%`;
             if (mobProgressFill) mobProgressFill.style.width = `${pct}%`;
 
-            // 3. Nieve polar ligera en 2 profundidades
+            // 3. Nieve polar en 2 planos reales (fondo detrás del Roster + primer plano delante del Roster)
             if (ctx) {
                 ctx.clearRect(0, 0, width, height);
-                for (const f of flakes) {
+                for (const f of bgFlakes) {
                     f.y += f.vy;
-                    f.x += f.vx + Math.sin(tick + f.phase) * 0.2;
-                    if (f.y > height + 6) {
-                        f.y = -6;
+                    f.x += f.vx + Math.sin(tick + f.phase) * 0.24;
+                    if (f.y > height + 8) {
+                        f.y = -8;
                         f.x = Math.random() * width;
                     }
-                    if (f.x > width + 6) f.x = -6;
-                    if (f.x < -6) f.x = width + 6;
+                    if (f.x > width + 8) f.x = -8;
+                    if (f.x < -8) f.x = width + 8;
 
                     ctx.beginPath();
                     ctx.fillStyle = `rgba(${f.tint}, ${f.alpha})`;
                     ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
                     ctx.fill();
+                }
+            }
+            if (fgCtx) {
+                fgCtx.clearRect(0, 0, width, height);
+                for (const f of fgFlakes) {
+                    f.y += f.vy;
+                    f.x += f.vx + Math.sin(tick * 1.25 + f.phase) * 0.42;
+                    if (f.y > height + 10) {
+                        f.y = -10;
+                        f.x = Math.random() * width;
+                    }
+                    if (f.x > width + 10) f.x = -10;
+                    if (f.x < -10) f.x = width + 10;
+
+                    if (f.glow) {
+                        const grad = fgCtx.createRadialGradient(f.x, f.y, 0, f.x, f.y, f.r * 2.1);
+                        grad.addColorStop(0, `rgba(${f.tint}, ${f.alpha})`);
+                        grad.addColorStop(0.55, `rgba(${f.tint}, ${(f.alpha * 0.42).toFixed(2)})`);
+                        grad.addColorStop(1, `rgba(${f.tint}, 0)`);
+                        fgCtx.beginPath();
+                        fgCtx.fillStyle = grad;
+                        fgCtx.arc(f.x, f.y, f.r * 2.1, 0, Math.PI * 2);
+                        fgCtx.fill();
+                    } else {
+                        fgCtx.beginPath();
+                        fgCtx.fillStyle = `rgba(${f.tint}, ${f.alpha})`;
+                        fgCtx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+                        fgCtx.fill();
+                    }
                 }
             }
 
