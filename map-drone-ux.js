@@ -293,6 +293,7 @@ function getOptimalPixelRatio() {
 }
 
 function initThreeDroneBackground() {
+    if (window.HALO_HOLIDAY_25D_ACTIVE) return;
     const canvas = document.getElementById('bgDroneCanvas');
     if (!canvas || typeof THREE === 'undefined') return;
 
