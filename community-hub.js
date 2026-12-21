@@ -347,20 +347,35 @@
             return `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-[9px] font-orbitron font-bold ${m.cls}"><i class="fa-solid ${m.icon}"></i>${escapeHtml(m.text)}</span>`;
         }).join('');
 
+        const sponsorInfo = typeof window.getSpartanSponsorTier === 'function'
+            ? window.getSpartanSponsorTier(gamertag || displayName)
+            : null;
+        const sponsorFrameCls = sponsorInfo
+            ? (sponsorInfo.tier === 'fundador' ? 'nitro-frame-fundador' : sponsorInfo.tier === 'vip' ? 'nitro-frame-vip' : 'nitro-frame-apoyo')
+            : 'bg-[#05162b] hover:bg-[#082242] border border-cyan-400/50 hover:border-amber-400/70 shadow-[0_0_14px_rgba(0,229,255,0.16)]';
+        const sponsorPillBadge = sponsorInfo
+            ? (sponsorInfo.tier === 'fundador'
+                ? '<span class="px-1.5 py-0.5 rounded bg-amber-400/25 border border-amber-300/80 text-amber-100 font-orbitron font-black text-[9px] uppercase">👑 Fundador</span>'
+                : sponsorInfo.tier === 'vip'
+                    ? '<span class="px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/65 text-amber-200 font-orbitron font-black text-[9px] uppercase">⚡ VIP</span>'
+                    : '<span class="px-1.5 py-0.5 rounded bg-cyan-500/20 border border-cyan-400/60 text-cyan-200 font-orbitron font-bold text-[9px] uppercase">☕ Apoyo</span>')
+            : '';
+
         slot.innerHTML = `
             <div id="spartanHeaderProfilePill" role="button" tabindex="0" title="Abrir Mi Perfil Spartan HCS"
-                class="inline-flex flex-wrap items-center justify-end gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#05162b] hover:bg-[#082242] border border-cyan-400/50 hover:border-amber-400/70 shadow-[0_0_14px_rgba(0,229,255,0.16)] cursor-pointer transition">
-                <span class="inline-flex items-center gap-1.5 font-orbitron font-bold text-[11px] text-white">
+                class="inline-flex flex-wrap items-center justify-end gap-1.5 px-2.5 py-1.5 rounded-lg cursor-pointer transition ${sponsorFrameCls}">
+                <span class="relative z-10 inline-flex items-center gap-1.5 font-orbitron font-bold text-[11px] text-white">
                     <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
                     <span>${escapeHtml(displayName)}</span>
+                    ${sponsorPillBadge}
                     ${gamertag
                         ? '<span class="text-[10px] text-cyan-300 font-bold">✓ Verificado</span>'
                         : '<button type="button" id="spartanClaimTriggerBtn" class="ek-btn px-2 py-0.5 rounded bg-amber-400 text-black font-orbitron font-black text-[9px] uppercase">Vincular Tag</button>'
                     }
                 </span>
-                ${badgesHtml ? `<div class="flex flex-wrap items-center gap-1">${badgesHtml}</div>` : ''}
+                ${badgesHtml ? `<div class="relative z-10 flex flex-wrap items-center gap-1">${badgesHtml}</div>` : ''}
                 <button type="button" id="spartanLogoutBtn" title="Cerrar sesión"
-                    class="ek-btn ml-1 px-1.5 py-0.5 rounded bg-slate-800/80 hover:bg-rose-500/25 border border-slate-700 hover:border-rose-400/50 text-slate-300 hover:text-rose-200 text-[10px] font-orbitron">
+                    class="relative z-10 ek-btn ml-1 px-1.5 py-0.5 rounded bg-slate-800/80 hover:bg-rose-500/25 border border-slate-700 hover:border-rose-400/50 text-slate-300 hover:text-rose-200 text-[10px] font-orbitron">
                     <i class="fa-solid fa-right-from-bracket"></i>
                 </button>
             </div>
@@ -2605,6 +2620,15 @@ ${Array.isArray(latest.teamEagle) && latest.teamEagle.length ? `> 🔵 **Equipo 
         if (tagEl) {
             tagEl.textContent = displayName;
         }
+        const spInfoSide = typeof window.getSpartanSponsorTier === 'function'
+            ? window.getSpartanSponsorTier(gamertag || displayName)
+            : null;
+        btn.classList.remove('nitro-frame-apoyo', 'nitro-frame-vip', 'nitro-frame-fundador');
+        avatarEl?.classList.remove('nitro-avatar-apoyo', 'nitro-avatar-vip', 'nitro-avatar-fundador');
+        if (spInfoSide) {
+            btn.classList.add(`nitro-frame-${spInfoSide.tier}`);
+            avatarEl?.classList.add(`nitro-avatar-${spInfoSide.tier}`);
+        }
     }
 
     function renderSpartanProfileModal() {
@@ -2616,6 +2640,23 @@ ${Array.isArray(latest.teamEagle) && latest.teamEagle.length ? `> 🔵 **Equipo 
         const gamertag = String(profile.gamertag || '').trim();
         const displayName = gamertag || String(user.name || user.email || 'Spartan').split('@')[0];
         const normTag = normalizeKey(gamertag || displayName);
+
+        // Aplicar efecto motion estilo Discord Nitro al perfil completo según nivel (5k / 10k / 20k)
+        const sponsorInfo = typeof window.getSpartanSponsorTier === 'function'
+            ? window.getSpartanSponsorTier(gamertag || displayName)
+            : null;
+        const shellEl = document.getElementById('spartanProfileShell');
+        const heroCardEl = document.getElementById('spartanProfileHeroCard');
+        const avatarRingEl = document.getElementById('profileHeroAvatarRing');
+        [shellEl, heroCardEl].forEach((el) => {
+            if (!el) return;
+            el.classList.remove('nitro-frame-apoyo', 'nitro-frame-vip', 'nitro-frame-fundador');
+            if (sponsorInfo) el.classList.add(`nitro-frame-${sponsorInfo.tier}`);
+        });
+        if (avatarRingEl) {
+            avatarRingEl.classList.remove('nitro-avatar-apoyo', 'nitro-avatar-vip', 'nitro-avatar-fundador');
+            if (sponsorInfo) avatarRingEl.classList.add(`nitro-avatar-${sponsorInfo.tier}`);
+        }
 
         // 1. Hero del jugador
         renderAvatarInto(
@@ -2645,14 +2686,21 @@ ${Array.isArray(latest.teamEagle) && latest.teamEagle.length ? `> 🔵 **Equipo 
         const heroBadgesEl = document.getElementById('profileHeroBadges');
         if (heroBadgesEl) {
             const badges = Array.isArray(profile.badges) ? profile.badges : [];
+            const sponsorChipHtml = sponsorInfo
+                ? (sponsorInfo.tier === 'fundador'
+                    ? `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border border-amber-300/85 bg-amber-400/25 text-amber-100 font-orbitron font-black text-[10px] shadow-[0_0_12px_rgba(251,191,36,0.35)]">👑 SPARTAN FUNDADOR · ${sponsorInfo.daysLeft}d</span>`
+                    : sponsorInfo.tier === 'vip'
+                        ? `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border border-amber-400/75 bg-amber-500/20 text-amber-200 font-orbitron font-black text-[10px]">⚡ SPARTAN VIP · ${sponsorInfo.daysLeft}d</span>`
+                        : `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border border-cyan-400/65 bg-cyan-500/15 text-cyan-200 font-orbitron font-bold text-[10px]">☕ APOYO TÁCTICO</span>`)
+                : '';
             if (badges.length === 0) {
-                heroBadgesEl.innerHTML = `
+                heroBadgesEl.innerHTML = sponsorChipHtml + `
                     <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-cyan-400/40 bg-cyan-500/10 text-cyan-200 font-orbitron font-bold text-[10px]">
                         <i class="fa-solid fa-shield-halved text-amber-300"></i>PASE SPARTAN ACTIVO
                     </span>
                 `;
             } else {
-                heroBadgesEl.innerHTML = badges.map(b => {
+                heroBadgesEl.innerHTML = sponsorChipHtml + badges.map(b => {
                     const label = typeof b === 'string' ? b : (b?.label || b?.name || '');
                     if (!label) return '';
                     const low = label.toLowerCase();
@@ -3203,6 +3251,14 @@ ${Array.isArray(latest.teamEagle) && latest.teamEagle.length ? `> 🔵 **Equipo 
         openSubmitClipFromProfile,
         renderSpartanProfileModal,
         renderSidebarProfileButton,
+        refreshSponsorMotion: () => {
+            renderAuthHeader();
+            renderSidebarProfileButton();
+            const profModal = document.getElementById('spartanProfileModal');
+            if (profModal && !profModal.classList.contains('hidden')) {
+                renderSpartanProfileModal();
+            }
+        },
         syncGoogleGatedVisibility,
         registerGeneratedMatch,
         lookupGeneratedMatchCode,

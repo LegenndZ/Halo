@@ -1254,3 +1254,136 @@ html, body {
         top: env(safe-area-inset-top);
     }
 }
+
+
+/* ========================================================= */
+/* EFECTOS MOTION DE PERFIL ESTILO DISCORD NITRO (5k/10k/20k)*/
+/* GPU-composited · 60fps · Zero layout shift · Reduced-motion*/
+/* ========================================================= */
+@property --nitro-angle {
+    syntax: '<angle>';
+    inherits: false;
+    initial-value: 0deg;
+}
+
+@keyframes nitroBorderSpin {
+    0% { --nitro-angle: 0deg; }
+    100% { --nitro-angle: 360deg; }
+}
+
+@keyframes nitroSheenSweep {
+    0%, 72% { transform: translateX(-140%) skewX(-22deg); opacity: 0; }
+    80% { opacity: 0.45; }
+    94% { opacity: 0.12; }
+    100% { transform: translateX(220%) skewX(-22deg); opacity: 0; }
+}
+
+@keyframes nitroAvatarHalo {
+    0%, 100% { box-shadow: 0 0 14px rgba(251, 191, 36, 0.42), 0 0 28px rgba(0, 229, 255, 0.18); }
+    50% { box-shadow: 0 0 22px rgba(253, 224, 71, 0.72), 0 0 38px rgba(192, 132, 252, 0.28); }
+}
+
+/* Nivel 1 — Apoyo Táctico ($5.000): borde cian-plata animado sutil en Perfil */
+.nitro-frame-apoyo {
+    position: relative;
+    border: 1.5px solid transparent !important;
+    background:
+        linear-gradient(135deg, rgba(6, 18, 34, 0.96) 0%, rgba(5, 13, 25, 0.98) 100%) padding-box,
+        conic-gradient(from var(--nitro-angle), rgba(56, 189, 248, 0.75), rgba(148, 163, 184, 0.22), rgba(0, 229, 255, 0.85), rgba(148, 163, 184, 0.22), rgba(56, 189, 248, 0.75)) border-box !important;
+    box-shadow: 0 0 18px rgba(0, 229, 255, 0.18), inset 0 0 18px rgba(56, 189, 248, 0.08) !important;
+    animation: nitroBorderSpin 5.5s linear infinite;
+}
+
+/* Nivel 2 — Spartan VIP ($10.000): energía dorada-cian giratoria + destello */
+.nitro-frame-vip {
+    position: relative;
+    border: 1.5px solid transparent !important;
+    background:
+        linear-gradient(135deg, rgba(20, 17, 10, 0.96) 0%, rgba(7, 19, 36, 0.97) 58%, rgba(16, 14, 10, 0.96) 100%) padding-box,
+        conic-gradient(from var(--nitro-angle), #fbbf24 0deg, #00e5ff 90deg, #fde047 180deg, rgba(251, 191, 36, 0.28) 270deg, #fbbf24 360deg) border-box !important;
+    box-shadow: 0 0 22px rgba(251, 191, 36, 0.24), 0 0 12px rgba(0, 229, 255, 0.14), inset 0 0 22px rgba(251, 191, 36, 0.1) !important;
+    animation: nitroBorderSpin 4.2s linear infinite;
+    overflow: hidden;
+}
+
+.nitro-frame-vip::after,
+.nitro-frame-fundador::after {
+    content: "";
+    position: absolute;
+    inset: -20%;
+    width: 45%;
+    pointer-events: none;
+    background: linear-gradient(90deg, transparent 0%, rgba(254, 240, 138, 0.22) 50%, transparent 100%);
+    animation: nitroSheenSweep 5.2s cubic-bezier(0.23, 1, 0.32, 1) infinite;
+    z-index: 1;
+}
+
+/* Nivel 3 — Spartan Fundador ($20.000): corona prismática oro-fuego-violeta-cian */
+.nitro-frame-fundador {
+    position: relative;
+    border: 2px solid transparent !important;
+    background:
+        radial-gradient(ellipse 90% 60% at 15% 0%, rgba(251, 191, 36, 0.18) 0%, transparent 60%),
+        radial-gradient(ellipse 70% 60% at 90% 100%, rgba(192, 132, 252, 0.14) 0%, transparent 65%),
+        linear-gradient(135deg, rgba(28, 18, 6, 0.97) 0%, rgba(10, 14, 28, 0.97) 52%, rgba(22, 12, 30, 0.96) 100%) padding-box,
+        conic-gradient(from var(--nitro-angle), #fde047 0deg, #f59e0b 65deg, #fb7185 135deg, #c084fc 210deg, #00e5ff 290deg, #fde047 360deg) border-box !important;
+    box-shadow: 0 0 28px rgba(251, 191, 36, 0.36), 0 0 42px rgba(192, 132, 252, 0.18), inset 0 0 26px rgba(251, 191, 36, 0.14) !important;
+    animation: nitroBorderSpin 3.0s linear infinite;
+    overflow: hidden;
+}
+
+.nitro-frame-fundador::after {
+    background: linear-gradient(90deg, transparent 0%, rgba(253, 224, 71, 0.3) 45%, rgba(192, 132, 252, 0.22) 65%, transparent 100%);
+    animation-duration: 4.1s;
+}
+
+/* Modal shell mantiene scroll limpio sin recortar overflow-y */
+.hcs-profile-shell.nitro-frame-apoyo,
+.hcs-profile-shell.nitro-frame-vip,
+.hcs-profile-shell.nitro-frame-fundador {
+    overflow: hidden;
+    overflow-y: auto;
+}
+.hcs-profile-shell.nitro-frame-vip::after,
+.hcs-profile-shell.nitro-frame-fundador::after {
+    display: none;
+}
+
+/* Anillo de Avatar decorativo giratorio (estilo Discord Nitro Avatar Decoration) */
+.nitro-avatar-apoyo {
+    padding: 2.5px !important;
+    background: conic-gradient(from var(--nitro-angle), #38bdf8, #0f172a, #00e5ff, #38bdf8) !important;
+    box-shadow: 0 0 14px rgba(56, 189, 248, 0.38) !important;
+    animation: nitroBorderSpin 5s linear infinite;
+}
+
+.nitro-avatar-vip {
+    padding: 3px !important;
+    background: conic-gradient(from var(--nitro-angle), #fde047, #fbbf24, #00e5ff, #f59e0b, #fde047) !important;
+    box-shadow: 0 0 20px rgba(251, 191, 36, 0.55), 0 0 10px rgba(0, 229, 255, 0.3) !important;
+    animation: nitroBorderSpin 3.4s linear infinite, nitroAvatarHalo 3.2s ease-in-out infinite;
+}
+
+.nitro-avatar-fundador {
+    position: relative;
+    padding: 3.5px !important;
+    background: conic-gradient(from var(--nitro-angle), #fde047, #f59e0b, #fb7185, #c084fc, #00e5ff, #fde047) !important;
+    box-shadow: 0 0 24px rgba(251, 191, 36, 0.72), 0 0 38px rgba(192, 132, 252, 0.34) !important;
+    animation: nitroBorderSpin 2.4s linear infinite, nitroAvatarHalo 2.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .nitro-frame-apoyo,
+    .nitro-frame-vip,
+    .nitro-frame-fundador,
+    .nitro-avatar-apoyo,
+    .nitro-avatar-vip,
+    .nitro-avatar-fundador {
+        --nitro-angle: 135deg;
+        animation: none !important;
+    }
+    .nitro-frame-vip::after,
+    .nitro-frame-fundador::after {
+        display: none !important;
+    }
+}
