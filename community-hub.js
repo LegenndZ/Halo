@@ -3039,6 +3039,104 @@ ${Array.isArray(latest.teamEagle) && latest.teamEagle.length ? `> 🔵 **Equipo 
             });
         }
 
+        const visionFileInp = document.getElementById('matchScoreboardFileInput');
+        if (visionFileInp) {
+            visionFileInp.addEventListener('change', async (ev) => {
+                const file = ev.target?.files?.[0];
+                if (!file) return;
+                const statusEl = document.getElementById('matchVisionStatus');
+                const setVisionMsg = (msg, isErr) => {
+                    if (!statusEl) return;
+                    statusEl.classList.remove('hidden');
+                    statusEl.className = isErr
+                        ? 'text-[11px] text-rose-200 bg-rose-950/50 border border-rose-500/35 rounded-lg px-2.5 py-1.5 leading-snug'
+                        : 'text-[11px] text-emerald-200 bg-emerald-950/50 border border-emerald-500/30 rounded-lg px-2.5 py-1.5 leading-snug';
+                    statusEl.textContent = msg;
+                };
+                setVisionMsg('⏳ Analizando foto del marcador con Gemini Vision...', false);
+
+                try {
+                    // Comprimir foto en canvas local antes de enviar (máx 1280px JPEG)
+                    const dataUrl = await new Promise((resolve, reject) => {
+                        const reader = new FileReader();
+                        reader.onerror = () => reject(new Error('No se pudo leer la imagen.'));
+                        reader.onload = () => {
+                            const img = new Image();
+                            img.onerror = () => reject(new Error('Formato de imagen no soportado.'));
+                            img.onload = () => {
+                                const maxW = 1280;
+                                const scale = img.width > maxW ? (maxW / img.width) : 1;
+                                const c = document.createElement('canvas');
+                                c.width = Math.max(1, Math.round(img.width * scale));
+                                c.height = Math.max(1, Math.round(img.height * scale));
+                                c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+                                resolve(c.toDataURL('image/jpeg', 0.82));
+                            };
+                            img.src = reader.result;
+                        };
+                        reader.readAsDataURL(file);
+                    });
+
+                    const eaglePlayers = Array.isArray(state.lookedUpMatch?.eagle) ? state.lookedUpMatch.eagle : [];
+                    const cobraPlayers = Array.isArray(state.lookedUpMatch?.cobra) ? state.lookedUpMatch.cobra : [];
+                    const res = await fetch('/api/ai-coach', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            action: 'parse_scoreboard',
+                            imageBase64: dataUrl,
+                            mimeType: 'image/jpeg',
+                            eaglePlayers,
+                            cobraPlayers
+                        })
+                    });
+                    const json = await res.json().catch(() => ({}));
+                    if (!res.ok || !json.ok || !json.data) {
+                        setVisionMsg(`⚠️ ${json.error || json.message || 'No se pudo leer el marcador. Escríbelo manualmente.'}`, true);
+                        return;
+                    }
+
+                    const d = json.data;
+                    const scoreEInp = document.getElementById('matchScoreEagle');
+                    const scoreCInp = document.getElementById('matchScoreCobra');
+                    const mapInp = document.getElementById('matchMapInput');
+                    const mvpSel = document.getElementById('matchMvpSelect');
+
+                    if (d.winnerSide === 'eagle' && scoreEInp && scoreCInp) {
+                        const eVal = (Number.isFinite(d.eagleScore) && d.eagleScore <= 9) ? d.eagleScore : 1;
+                        const cVal = (Number.isFinite(d.cobraScore) && d.cobraScore <= 9 && d.cobraScore < eVal) ? d.cobraScore : 0;
+                        scoreEInp.value = String(eVal);
+                        scoreCInp.value = String(cVal);
+                    } else if (d.winnerSide === 'cobra' && scoreEInp && scoreCInp) {
+                        const cVal = (Number.isFinite(d.cobraScore) && d.cobraScore <= 9) ? d.cobraScore : 1;
+                        const eVal = (Number.isFinite(d.eagleScore) && d.eagleScore <= 9 && d.eagleScore < cVal) ? d.eagleScore : 0;
+                        scoreEInp.value = String(eVal);
+                        scoreCInp.value = String(cVal);
+                    }
+
+                    if (mapInp && (d.mapName || d.modeName)) {
+                        mapInp.value = [d.modeName, d.mapName].filter(Boolean).join(' • ').slice(0, 48);
+                    }
+
+                    if (mvpSel && d.mvpGamertag) {
+                        const targetNorm = String(d.mvpGamertag).toLowerCase().replace(/[^a-z0-9]/g, '');
+                        const matchOpt = Array.from(mvpSel.options).find((opt) =>
+                            opt.value && opt.value.toLowerCase().replace(/[^a-z0-9]/g, '') === targetNorm
+                        );
+                        if (matchOpt) mvpSel.value = matchOpt.value;
+                    }
+
+                    const summary = d.summaryNote || 'Marcador detectado. Revisa los números y pulsa GUARDAR RESULTADO.';
+                    setVisionMsg(`✅ ${summary}`, false);
+                    if (typeof window.trackCommercialEvent === 'function') window.trackCommercialEvent('vision_scoreboard_ok');
+                } catch (err) {
+                    setVisionMsg(`⚠️ ${err?.message || 'Error procesando la foto.'}`, true);
+                } finally {
+                    visionFileInp.value = '';
+                }
+            });
+        }
+
         // Cierre haciendo clic en el fondo de los modales
         ['spartanClaimModal', 'submitClipModal', 'logMatchModal', 'googleWelcomeModal', 'tonightLobbyModal', 'communityHubModal', 'spartanProfileModal'].forEach(id => {
             const modal = document.getElementById(id);

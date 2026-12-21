@@ -32,6 +32,7 @@
     const ARENA_PASS_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
     const ARENA_PASS_PLANS = {
         casual: { id: 'casual', name: 'Casual', priceCop: 0, maxPlayers: 16, requiresPin: false, allowBracketAdmin: false },
+        express: { id: 'express', name: 'Pass Express', priceCop: 15000, maxPlayers: 20, requiresPin: true, allowBracketAdmin: false },
         pro: { id: 'pro', name: 'Pass Pro', priceCop: 50000, maxPlayers: 60, requiresPin: true, allowBracketAdmin: false },
         legends: { id: 'legends', name: 'Pass Legends', priceCop: 80000, maxPlayers: 100, requiresPin: true, allowBracketAdmin: true },
         deluxe: { id: 'deluxe', name: 'Pass Deluxe', priceCop: 100000, maxPlayers: 999, requiresPin: true, allowBracketAdmin: true }

@@ -25,12 +25,13 @@ const PIN_TTL_MS = 48 * 60 * 60 * 1000;
 
 const ARENA_PLANS = (TEngine && TEngine.ARENA_PASS_PLANS) || {
     casual: { id: 'casual', name: 'Casual', priceCop: 0, maxPlayers: 16, requiresPin: false, allowBracketAdmin: false },
+    express: { id: 'express', name: 'Pass Express', priceCop: 15000, maxPlayers: 20, requiresPin: true, allowBracketAdmin: false },
     pro: { id: 'pro', name: 'Pass Pro', priceCop: 50000, maxPlayers: 60, requiresPin: true, allowBracketAdmin: false },
     legends: { id: 'legends', name: 'Pass Legends', priceCop: 80000, maxPlayers: 100, requiresPin: true, allowBracketAdmin: true },
     deluxe: { id: 'deluxe', name: 'Pass Deluxe', priceCop: 100000, maxPlayers: 999, requiresPin: true, allowBracketAdmin: true }
 };
 
-const PLAN_RANK = { casual: 0, pro: 1, legends: 2, deluxe: 3 };
+const PLAN_RANK = { casual: 0, express: 1, pro: 2, legends: 3, deluxe: 4 };
 
 function toFirestoreValue(val) {
     if (val === null || val === undefined) return { nullValue: null };
@@ -313,7 +314,7 @@ export default async function handler(req, res) {
         if (!/^\d{6}$/.test(pin)) {
             return res.status(400).json({ ok: false, error: 'INVALID_PIN_FORMAT', message: 'La clave debe ser numérica de 6 dígitos.' });
         }
-        if (!['pro', 'legends', 'deluxe'].includes(planType)) {
+        if (!['express', 'pro', 'legends', 'deluxe'].includes(planType)) {
             return res.status(400).json({ ok: false, error: 'INVALID_PLAN', message: 'Pase inválido.' });
         }
 
@@ -365,7 +366,7 @@ export default async function handler(req, res) {
         if (!/^\d{6}$/.test(pin)) {
             return res.status(400).json({ ok: false, error: 'INVALID_PIN_FORMAT', message: 'La clave debe ser numérica de 6 dígitos.' });
         }
-        if (!['pro', 'legends', 'deluxe'].includes(planType)) {
+        if (!['express', 'pro', 'legends', 'deluxe'].includes(planType)) {
             return res.status(400).json({ ok: false, error: 'INVALID_PLAN', message: 'Plan Arena Pass inválido.' });
         }
         if (!/^TRN-[A-Z0-9]{4,8}$/.test(tournamentId)) {
@@ -438,7 +439,7 @@ export default async function handler(req, res) {
         const planType = String(body.planType || '').trim().toLowerCase();
         const planCfg = ARENA_PLANS[planType];
         if (!planCfg || !planCfg.requiresPin) {
-            return res.status(400).json({ ok: false, error: 'INVALID_PLAN', message: 'Selecciona Pass Pro, Pass Legends o Pass Deluxe.' });
+            return res.status(400).json({ ok: false, error: 'INVALID_PLAN', message: 'Selecciona Pass Express, Pass Pro, Pass Legends o Pass Deluxe.' });
         }
 
         try {

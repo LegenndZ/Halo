@@ -423,6 +423,29 @@
                 <i class="fa-solid fa-chevron-right text-[9px]"></i>
             </span>
         </button>
+        <!-- BARRA COMPACTA DE META MENSUAL & ESTATUS SPARTAN VIP -->
+        <div id="monthlySupportGoalBar" class="col-span-full w-full -mt-1 rounded-xl bg-gradient-to-r from-[#061326]/95 via-[#09182d]/95 to-[#171206]/95 border border-amber-400/40 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5 shadow-[0_6px_22px_rgba(0,0,0,0.35)]">
+            <div class="flex-1 min-w-[220px] space-y-1.5">
+                <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                    <span class="font-orbitron font-bold text-amber-200 flex items-center gap-1.5">
+                        <i class="fa-solid fa-crown text-amber-400 text-xs"></i>
+                        <span id="monthlyGoalTitle">Meta del Mes (VIP + Torneos)</span>
+                    </span>
+                    <span class="font-orbitron font-bold text-[10px] sm:text-[11px] text-cyan-200">
+                        <span id="monthlyGoalAmounts">$0 / $75.000 COP</span>
+                        <span class="text-slate-400 font-normal ml-1">· <span id="monthlyGoalSupporters">0 Spartans</span></span>
+                    </span>
+                </div>
+                <div class="h-1.5 w-full rounded-full bg-slate-800/90 overflow-hidden">
+                    <div id="monthlyGoalBarFill" class="h-full rounded-full bg-gradient-to-r from-cyan-400 via-amber-300 to-amber-500 transition-[width] duration-500" style="width: 0%;"></div>
+                </div>
+            </div>
+            <button type="button" onclick="openDonateModal('vip')" class="ek-btn min-h-[38px] px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-amber-400 to-yellow-300 hover:from-amber-300 hover:to-yellow-200 text-black font-orbitron font-black text-[11px] flex items-center gap-1.5 shrink-0 shadow-[0_0_14px_rgba(251,191,36,0.28)]">
+                <i class="fa-solid fa-bolt"></i>
+                <span>Ser Spartan VIP</span>
+            </button>
+        </div>
+
         <!-- COLUMNA 1: ROSTER OFICIAL MANSALVAS -->
         <section id="rosterSectionCol" class="w-full flex flex-col gap-4">
             <div class="hud-panel p-3.5 sm:p-5 space-y-4">
@@ -1149,6 +1172,25 @@
                         </div>
                     </div>
 
+                    <!-- 2B. Lector de Marcador Custom Games con Foto + Gemini Vision ($0) -->
+                    <div class="rounded-xl bg-[#041224] border border-emerald-400/40 p-3 space-y-2">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="min-w-0">
+                                <div class="text-[10px] font-orbitron font-bold text-emerald-300 uppercase tracking-wider flex items-center gap-1.5">
+                                    <i class="fa-solid fa-camera"></i>
+                                    <span>Auto-leer marcador Custom Game (IA)</span>
+                                </div>
+                                <p class="text-[11px] text-slate-400 leading-snug mt-0.5">Sube una foto o pantallazo del marcador final de Halo Infinite y la IA llena marcador, mapa y MVP.</p>
+                            </div>
+                            <label for="matchScoreboardFileInput" id="matchVisionTriggerBtn" class="ek-btn cursor-pointer min-h-[38px] px-3 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/60 text-emerald-200 font-orbitron font-bold text-[10px] flex items-center gap-1.5 shrink-0">
+                                <i class="fa-solid fa-wand-magic-sparkles"></i>
+                                <span>Leer Foto IA</span>
+                            </label>
+                            <input id="matchScoreboardFileInput" type="file" accept="image/jpeg,image/png,image/webp" class="hidden" />
+                        </div>
+                        <div id="matchVisionStatus" class="hidden text-[11px] text-emerald-200 bg-emerald-950/50 border border-emerald-500/30 rounded-lg px-2.5 py-1.5 leading-snug"></div>
+                    </div>
+
                     <!-- 3. Resultado Final del Match (Serie: ej. 3 - 2, 3 - 1, 3 - 0) -->
                     <div class="space-y-1.5">
                         <div class="grid grid-cols-2 gap-3">
@@ -1448,8 +1490,8 @@
                         <i class="fa-solid fa-hand-holding-heart"></i>
                     </div>
                     <div>
-                        <h3 class="font-orbitron font-bold text-sm sm:text-base text-amber-200 tracking-wide">APOYAR EL PROYECTO</h3>
-                        <p class="text-[11px] text-cyan-300/80">Wompi & Llave • Salón de la Fama</p>
+                        <h3 class="font-orbitron font-bold text-sm sm:text-base text-amber-200 tracking-wide">SPARTAN VIP &amp; SOSTENIMIENTO</h3>
+                        <p class="text-[11px] text-cyan-300/80">Insignia visible 30 días en el Roster • Wompi &amp; Llave</p>
                     </div>
                 </div>
                 <button type="button" onclick="closeDonateModal()" aria-label="Cerrar" class="ek-btn w-8 h-8 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-300 flex items-center justify-center">
@@ -1457,34 +1499,64 @@
                 </button>
             </div>
 
-            <div class="p-3.5 rounded-xl bg-[#041020]/90 border border-cyan-500/25 text-xs sm:text-sm text-slate-200 leading-relaxed">
+            <div class="p-3.5 rounded-xl bg-[#041020]/90 border border-amber-400/30 text-xs text-slate-200 leading-relaxed space-y-1">
                 <p>
-                    Gracias por hacer parte de estas partidas, Spartans. <strong class="text-amber-200 font-semibold">Halo Match nació por pura pasión a Halo Infinite</strong> y siempre será 100% gratuito.
+                    Mantener <strong class="text-cyan-200">Halo Match</strong> al día (servidores, IA y ajuste constante de puntos del Roster) cuesta trabajo y suscripciones cada mes.
                 </p>
-                <p class="mt-1.5 text-[11px] text-slate-400">
-                    Si deseas aportar voluntariamente para servidores y torneos, deja tu <strong class="text-cyan-200">Gamertag o Nombre</strong> para grabarlo en el <strong class="text-amber-200">Salón de la Fama</strong>.
+                <p class="text-[11px] text-amber-200/90">
+                    Al apoyar recibes <strong class="text-white">insignia y marco dorado en tu tarjeta del Roster por 30 días</strong> para que toda la comunidad vea quién sostiene las partidas parejas.
                 </p>
             </div>
 
-            <!-- PASO 1: GAMERTAG O NOMBRE OBLIGATORIO -->
-            <div class="mt-4 p-3.5 rounded-xl bg-[#041122] border border-cyan-500/35 space-y-2.5">
+            <!-- SELECTOR DE NIVEL EN 1 TOQUE -->
+            <div class="mt-3.5 space-y-2">
+                <span class="block text-[11px] font-orbitron font-bold uppercase tracking-wider text-cyan-300">
+                    1. Elige tu nivel de apoyo (30 días)
+                </span>
+                <div class="grid grid-cols-3 gap-2" id="donateTierGrid">
+                    <button type="button" id="donateTierBtn-apoyo" onclick="selectDonateTier('apoyo')" class="ek-btn rounded-xl p-2.5 text-left bg-[#041122] border border-slate-700 hover:border-cyan-400/60 transition flex flex-col justify-between gap-1">
+                        <span class="text-[10px] font-orbitron font-bold text-slate-300">☕ Apoyo</span>
+                        <span class="font-orbitron font-black text-xs sm:text-sm text-white">$5.000</span>
+                        <span class="text-[10px] text-slate-400 leading-tight">Salón de la Fama</span>
+                    </button>
+                    <button type="button" id="donateTierBtn-vip" onclick="selectDonateTier('vip')" class="ek-btn rounded-xl p-2.5 text-left bg-amber-500/15 border-2 border-amber-400 shadow-[0_0_16px_rgba(251,191,36,0.2)] transition flex flex-col justify-between gap-1">
+                        <div class="flex items-center justify-between gap-1">
+                            <span class="text-[10px] font-orbitron font-bold text-amber-300">⚡ VIP</span>
+                            <span class="text-[8px] font-orbitron font-black px-1 py-0.5 rounded bg-amber-400 text-black">TOP</span>
+                        </div>
+                        <span class="font-orbitron font-black text-xs sm:text-sm text-white">$10.000</span>
+                        <span class="text-[10px] text-amber-200/90 leading-tight">Insignia en Roster + WhatsApp</span>
+                    </button>
+                    <button type="button" id="donateTierBtn-fundador" onclick="selectDonateTier('fundador')" class="ek-btn rounded-xl p-2.5 text-left bg-[#041122] border border-slate-700 hover:border-amber-400/70 transition flex flex-col justify-between gap-1">
+                        <span class="text-[10px] font-orbitron font-bold text-amber-200">👑 Fundador</span>
+                        <span class="font-orbitron font-black text-xs sm:text-sm text-white">$20.000</span>
+                        <span class="text-[10px] text-slate-400 leading-tight">Marco oro + prioridad PTS</span>
+                    </button>
+                </div>
+                <p id="donateTierBenefitNote" class="text-[11px] text-amber-200/90 bg-amber-950/35 border border-amber-400/25 rounded-lg px-2.5 py-1.5">
+                    ⚡ <strong>Spartan VIP ($10.000 COP):</strong> insignia dorada <strong>⚡ VIP</strong> en el Roster oficial y en la tarjeta de equipos por 30 días.
+                </p>
+            </div>
+
+            <!-- PASO 2: GAMERTAG O NOMBRE OBLIGATORIO -->
+            <div class="mt-3.5 p-3 rounded-xl bg-[#041122] border border-cyan-500/35 space-y-2">
                 <div class="flex items-center justify-between gap-2">
                     <label for="donateGamertagInput" class="text-[11px] font-orbitron font-bold uppercase tracking-wider text-cyan-300">
-                        1. Tu Gamertag o Nombre <span class="text-amber-300">*</span>
+                        2. Tu Gamertag exacto del Roster <span class="text-amber-300">*</span>
                     </label>
-                    <span class="text-[10px] text-amber-300/90 font-semibold"><i class="fa-solid fa-crown mr-1"></i>Salón de la Fama</span>
+                    <span class="text-[10px] text-amber-300/90 font-semibold"><i class="fa-solid fa-crown mr-1"></i>Activación 30d</span>
                 </div>
-                <input id="donateGamertagInput" type="text" maxlength="36" oninput="clearDonateGamertagError()" placeholder="Ej: Legennd Zr o tu nombre..." class="w-full px-3 py-2.5 rounded-lg bg-[#030b16] border border-cyan-500/40 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-cyan-300">
-                <input id="donateMessageInput" type="text" maxlength="100" placeholder="Mensaje corto opcional (ej: ¡Por más partidas parejas!)" class="w-full px-3 py-2 rounded-lg bg-[#030b16] border border-slate-700/80 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-cyan-400/70">
+                <input id="donateGamertagInput" type="text" maxlength="36" oninput="clearDonateGamertagError()" placeholder="Ej: Legennd Zr..." class="w-full px-3 py-2 rounded-lg bg-[#030b16] border border-cyan-500/40 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-cyan-300">
+                <input id="donateMessageInput" type="text" maxlength="100" placeholder="Frase corta opcional para el Salón de la Fama..." class="w-full px-3 py-2 rounded-lg bg-[#030b16] border border-slate-700/80 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-cyan-400/70">
                 <p id="donateGamertagError" class="hidden text-[11px] text-rose-300 font-semibold">
-                    <i class="fa-solid fa-triangle-exclamation mr-1"></i>Escribe tu Gamertag o Nombre primero para poder incluirte en el Salón de la Fama.
+                    <i class="fa-solid fa-triangle-exclamation mr-1"></i>Escribe tu Gamertag o Nombre primero para activar tu insignia.
                 </p>
             </div>
 
-            <!-- PASO 2: CANALES DE APOYO (WOMPI + LLAVE) -->
+            <!-- PASO 3: CANALES DE APOYO (LLAVE SIN COMISIÓN + WOMPI) -->
             <div class="mt-3.5 space-y-2.5">
                 <span class="block text-[11px] font-orbitron font-bold uppercase tracking-wider text-slate-300">
-                    2. Autoriza y elige cómo apoyar
+                    3. Autoriza y completa tu aporte
                 </span>
 
                 <!-- Casilla obligatoria SIN pre-marcar (Ley 1581 de 2012) -->
@@ -1501,35 +1573,30 @@
                     <i class="fa-solid fa-triangle-exclamation mr-1"></i>Marca la casilla de autorización de datos para continuar.
                 </p>
 
-                <!-- Canal Principal: Wompi -->
-                <div class="p-3.5 rounded-xl bg-gradient-to-br from-[#061c36] to-[#041224] border border-cyan-400/55 shadow-[0_0_20px_rgba(0,229,255,0.1)] space-y-2.5">
-                    <div class="flex items-start justify-between gap-2">
-                        <div>
-                            <div class="flex items-center gap-1.5 flex-wrap">
-                                <span class="text-[11px] font-orbitron font-extrabold uppercase tracking-wider text-cyan-300">Wompi • Bancolombia</span>
-                                <span class="px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/50 text-emerald-200 text-[9px] font-orbitron font-bold uppercase">Recomendado</span>
-                            </div>
-                            <p class="text-[11px] text-slate-300 mt-1">PSE, Nequi, Bancolombia, Daviplata y tarjetas en línea.</p>
+                <!-- Canal Rápido Colombia: Llave Bre-B / Nequi (0% comisión) -->
+                <div class="p-3 rounded-xl bg-gradient-to-br from-[#1f1606] to-[#081224] border border-amber-400/65 flex items-center justify-between gap-3">
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                            <span class="block text-[10px] font-orbitron uppercase tracking-wider text-amber-300 font-bold">Colombia • Llave Bre-B / Nequi</span>
+                            <span class="px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/50 text-emerald-200 text-[9px] font-orbitron font-bold uppercase">Sin comisión</span>
                         </div>
-                        <div class="w-8 h-8 rounded-lg bg-cyan-500/15 border border-cyan-400/40 flex items-center justify-center text-cyan-300 shrink-0">
-                            <i class="fa-solid fa-shield-halved text-sm"></i>
-                        </div>
+                        <span class="block font-orbitron font-black text-sm text-white mt-0.5 select-all">@3105643224</span>
+                        <span class="block text-[10px] text-slate-300" id="donateLlaveAmountHint">Envía $10.000 COP y activa tu insignia ⚡ VIP</span>
                     </div>
-                    <button type="button" onclick="startWompiSupport()" class="ek-btn w-full min-h-[42px] px-4 py-2.5 rounded-lg bg-gradient-to-r from-cyan-400 to-sky-400 hover:from-cyan-300 hover:to-sky-300 text-black font-orbitron font-black text-xs flex items-center justify-center gap-2 shadow-[0_0_18px_rgba(0,229,255,0.28)]">
-                        <i class="fa-solid fa-bolt"></i>
-                        <span>Apoyar con Wompi →</span>
+                    <button type="button" onclick="copyDonationKeyWithGamertag()" class="ek-btn shrink-0 min-h-[42px] px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-black font-orbitron font-black text-[11px] flex items-center gap-1.5">
+                        <i class="fa-regular fa-copy"></i> Copiar Llave
                     </button>
                 </div>
 
-                <!-- Canal Colombia: Llave -->
-                <div class="p-3 rounded-xl bg-[#05162b] border border-amber-400/40 flex items-center justify-between gap-3">
+                <!-- Canal Tarjetas / PSE: Wompi -->
+                <div class="p-3 rounded-xl bg-[#05162b] border border-cyan-400/45 flex items-center justify-between gap-3">
                     <div class="min-w-0">
-                        <span class="block text-[10px] font-orbitron uppercase tracking-wider text-amber-300">Colombia • Llave Bre-B / Nequi</span>
-                        <span class="block font-orbitron font-bold text-sm text-white mt-0.5 select-all">@3105643224</span>
-                        <span class="block text-[10px] text-slate-400">Exige Gamertag arriba para el Salón de la Fama</span>
+                        <span class="text-[10px] font-orbitron font-extrabold uppercase tracking-wider text-cyan-300 block">Wompi • Bancolombia / PSE / Tarjeta</span>
+                        <p class="text-[10px] text-slate-300 mt-0.5">Pago en línea con PSE, Nequi, Daviplata o tarjeta.</p>
                     </div>
-                    <button type="button" onclick="copyDonationKeyWithGamertag()" class="ek-btn shrink-0 min-h-[38px] px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/60 text-amber-200 font-orbitron font-bold text-[11px] flex items-center gap-1.5">
-                        <i class="fa-regular fa-copy"></i> Copiar Llave
+                    <button type="button" onclick="startWompiSupport()" class="ek-btn shrink-0 min-h-[40px] px-3 py-1.5 rounded-lg bg-cyan-400 hover:bg-cyan-300 text-black font-orbitron font-black text-[11px] flex items-center gap-1.5">
+                        <i class="fa-solid fa-bolt"></i>
+                        <span>Wompi →</span>
                     </button>
                 </div>
             </div>
@@ -2170,16 +2237,21 @@
                     <div id="adminHofPendingList" class="space-y-1.5 max-h-36 overflow-y-auto pr-1"></div>
 
                     <div class="pt-2.5 border-t border-slate-800/90 space-y-2">
-                        <span class="block text-[11px] font-semibold text-slate-300">Agregar manualmente al Salón de la Fama</span>
+                        <span class="block text-[11px] font-semibold text-slate-300">Agregar manualmente (activa insignia 30 días y suma a Meta Mensual)</span>
                         <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
-                            <input id="adminHofManualTag" type="text" maxlength="36" placeholder="Gamertag o Nombre..." class="sm:col-span-4 px-2.5 py-1.5 rounded-lg bg-[#090d14] border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400">
-                            <select id="adminHofManualChannel" class="sm:col-span-3 px-2.5 py-1.5 rounded-lg bg-[#090d14] border border-slate-700 text-xs text-slate-200 focus:outline-none focus:border-cyan-400">
-                                <option value="wompi">Wompi</option>
-                                <option value="llave">Llave @3105643224</option>
+                            <input id="adminHofManualTag" type="text" maxlength="36" placeholder="Gamertag exacto..." class="sm:col-span-3 px-2.5 py-1.5 rounded-lg bg-[#090d14] border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400">
+                            <select id="adminHofManualTier" class="sm:col-span-3 px-2.5 py-1.5 rounded-lg bg-[#090d14] border border-amber-400/40 text-xs text-amber-200 focus:outline-none focus:border-amber-300">
+                                <option value="vip">⚡ VIP ($10.000 · 30d)</option>
+                                <option value="fundador">👑 Fundador ($20.000 · 30d)</option>
+                                <option value="apoyo">☕ Apoyo ($5.000)</option>
                             </select>
-                            <input id="adminHofManualMsg" type="text" maxlength="100" placeholder="Mensaje opcional..." class="sm:col-span-3 px-2.5 py-1.5 rounded-lg bg-[#090d14] border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400">
+                            <select id="adminHofManualChannel" class="sm:col-span-2 px-2.5 py-1.5 rounded-lg bg-[#090d14] border border-slate-700 text-xs text-slate-200 focus:outline-none focus:border-cyan-400">
+                                <option value="llave">Llave</option>
+                                <option value="wompi">Wompi</option>
+                            </select>
+                            <input id="adminHofManualMsg" type="text" maxlength="100" placeholder="Mensaje opcional..." class="sm:col-span-2 px-2.5 py-1.5 rounded-lg bg-[#090d14] border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400">
                             <button type="button" onclick="adminAddManualHof()" class="ek-btn sm:col-span-2 px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-black font-orbitron font-extrabold text-[11px]">
-                                Agregar
+                                Activar
                             </button>
                         </div>
                     </div>
@@ -2216,7 +2288,17 @@
                             <span class="block text-[11px] font-orbitron font-bold text-cyan-200 uppercase tracking-wide">Generador de Claves de 6 Dígitos (Un Solo Uso)</span>
                             <span class="text-[10px] text-slate-400">Vigencia 48h · Exclusivo por torneo</span>
                         </div>
-                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                            <button type="button" onclick="generateAdminArenaPin('express')" data-selected="true" class="ap-card rounded-xl p-3 text-left flex flex-col justify-between gap-2 border border-emerald-400/55 bg-emerald-950/25 hover:bg-emerald-950/40">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="w-7 h-7 rounded-lg bg-emerald-500/15 border border-emerald-400/45 flex items-center justify-center text-emerald-300 shrink-0"><i class="fa-solid fa-fire text-xs"></i></span>
+                                    <span class="ap-cap-pill px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/45 text-emerald-200 font-orbitron font-bold text-[10px]">HASTA 20</span>
+                                </div>
+                                <div>
+                                    <div class="font-orbitron font-bold text-xs text-white">Pass Express</div>
+                                    <div class="text-[11px] text-emerald-300 font-semibold mt-0.5">$15.000 COP</div>
+                                </div>
+                            </button>
                             <button type="button" onclick="generateAdminArenaPin('pro')" data-selected="true" class="ap-card ap-card-pro rounded-xl p-3 text-left flex flex-col justify-between gap-2">
                                 <div class="flex items-center justify-between gap-2">
                                     <span class="w-7 h-7 rounded-lg bg-cyan-500/15 border border-cyan-400/45 flex items-center justify-center text-cyan-300 shrink-0"><i class="fa-solid fa-bolt text-xs"></i></span>
@@ -2265,6 +2347,93 @@
                         <span class="block text-[11px] font-semibold text-slate-300">Monitor de Torneos en Curso</span>
                         <div id="adminArenaTournamentsList" class="space-y-2 max-h-64 overflow-y-auto pr-1">
                             <div class="text-xs text-slate-500 italic">Pulsa Actualizar o abre este panel para consultar los torneos activos.</div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- MÓDULO 6: ANALÍTICA COMERCIAL & SEMÁFORO DEL DIRECTOR COMERCIAL -->
+                <section id="adminCommercialAnalyticsSection" class="ek-card ek-stagger rounded-xl bg-[#111826] border border-emerald-500/40 p-4 space-y-3.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-2.5">
+                            <div class="w-9 h-9 rounded-lg bg-emerald-500/15 border border-emerald-400/45 flex items-center justify-center text-emerald-300 shrink-0">
+                                <i class="fa-solid fa-chart-line text-sm"></i>
+                            </div>
+                            <div>
+                                <div class="flex items-center gap-2 flex-wrap">
+                                    <h4 class="font-orbitron font-bold text-xs sm:text-sm text-white">Analítica Comercial (Director Comercial IA)</h4>
+                                    <span id="adminComSemaforoBadge" class="px-2 py-0.5 rounded-full bg-slate-800 border border-slate-700 text-slate-300 text-[10px] font-orbitron font-bold whitespace-nowrap">CARGANDO...</span>
+                                </div>
+                                <p class="text-[11px] text-slate-400" id="adminComMonthLabel">Mide conversión real de VIP, Pases y embudo mensual sin cookies.</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                            <button type="button" onclick="copyCommercialAnalyticsJson()" class="ek-btn px-2.5 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/55 text-[11px] font-orbitron font-bold text-emerald-200">
+                                <i class="fa-regular fa-copy mr-1"></i>Copiar para Agente
+                            </button>
+                            <button type="button" onclick="loadHallOfFameData(true)" class="ek-btn px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-semibold text-cyan-300">
+                                <i class="fa-solid fa-rotate mr-1"></i>Actualizar
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 4 KPIs Principales -->
+                    <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+                        <div class="rounded-xl bg-[#090d14] border border-emerald-400/35 p-3 space-y-1">
+                            <div class="text-[10px] font-orbitron text-slate-400 uppercase">Ingresos del Mes</div>
+                            <div id="adminComRevMonth" class="font-orbitron font-black text-base sm:text-lg text-emerald-300 tabular-nums">$0</div>
+                            <div id="adminComRevSplit" class="text-[10px] text-slate-400 leading-tight">VIP $0 · Pases $0 (0% meta)</div>
+                        </div>
+                        <div class="rounded-xl bg-[#090d14] border border-amber-400/35 p-3 space-y-1">
+                            <div class="text-[10px] font-orbitron text-slate-400 uppercase">Spartans VIP Activos</div>
+                            <div id="adminComVipActive" class="font-orbitron font-black text-base sm:text-lg text-amber-300 tabular-nums">0</div>
+                            <div id="adminComVipSub" class="text-[10px] text-slate-400 leading-tight">0 pendientes · Conv. 0%</div>
+                        </div>
+                        <div class="rounded-xl bg-[#090d14] border border-cyan-400/35 p-3 space-y-1">
+                            <div class="text-[10px] font-orbitron text-slate-400 uppercase">Pases Activados</div>
+                            <div id="adminComPassesMonth" class="font-orbitron font-black text-base sm:text-lg text-cyan-300 tabular-nums">0</div>
+                            <div id="adminComPassesSub" class="text-[10px] text-slate-400 leading-tight">Exp 0 · Pro 0 · Leg 0 · Dlx 0</div>
+                        </div>
+                        <div class="rounded-xl bg-[#090d14] border border-indigo-400/35 p-3 space-y-1">
+                            <div class="text-[10px] font-orbitron text-slate-400 uppercase">Comunidad Activa</div>
+                            <div id="adminComRosterCount" class="font-orbitron font-black text-base sm:text-lg text-indigo-200 tabular-nums">0</div>
+                            <div id="adminComCommunitySub" class="text-[10px] text-slate-400 leading-tight">0 cuentas · 0 partidas</div>
+                        </div>
+                    </div>
+
+                    <!-- Embudo de Conversión del Mes (Sin Cookies) -->
+                    <div class="rounded-xl bg-[#090d14] border border-slate-800 p-3 space-y-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-[10px] font-orbitron font-bold text-cyan-200 uppercase tracking-wider">Embudo Comercial del Mes (Eventos Reales)</span>
+                            <span id="adminComHistoricRev" class="text-[10px] font-orbitron text-slate-400 tabular-nums">Histórico: $0 COP</span>
+                        </div>
+                        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 text-center">
+                            <div class="rounded-lg bg-[#0d1422] border border-slate-800 px-2 py-2">
+                                <div id="adminFunnelVipOpen" class="font-orbitron font-black text-sm text-white tabular-nums">0</div>
+                                <div class="text-[9px] text-slate-400 mt-0.5">Modal VIP</div>
+                            </div>
+                            <div class="rounded-lg bg-[#0d1422] border border-slate-800 px-2 py-2">
+                                <div id="adminFunnelVipLlave" class="font-orbitron font-black text-sm text-amber-300 tabular-nums">0</div>
+                                <div class="text-[9px] text-slate-400 mt-0.5">Clic Llave</div>
+                            </div>
+                            <div class="rounded-lg bg-[#0d1422] border border-slate-800 px-2 py-2">
+                                <div id="adminFunnelVipWompi" class="font-orbitron font-black text-sm text-cyan-300 tabular-nums">0</div>
+                                <div class="text-[9px] text-slate-400 mt-0.5">Clic Wompi</div>
+                            </div>
+                            <div class="rounded-lg bg-[#0d1422] border border-slate-800 px-2 py-2">
+                                <div id="adminFunnelPassOpen" class="font-orbitron font-black text-sm text-white tabular-nums">0</div>
+                                <div class="text-[9px] text-slate-400 mt-0.5">Pop-up Pases</div>
+                            </div>
+                            <div class="rounded-lg bg-[#0d1422] border border-slate-800 px-2 py-2">
+                                <div id="adminFunnelPassWa" class="font-orbitron font-black text-sm text-emerald-300 tabular-nums">0</div>
+                                <div class="text-[9px] text-slate-400 mt-0.5">WhatsApp Pass</div>
+                            </div>
+                            <div class="rounded-lg bg-[#0d1422] border border-slate-800 px-2 py-2">
+                                <div id="adminFunnelVisionOk" class="font-orbitron font-black text-sm text-fuchsia-300 tabular-nums">0</div>
+                                <div class="text-[9px] text-slate-400 mt-0.5">Fotos IA</div>
+                            </div>
+                        </div>
+                        <div id="adminComRecommendation" class="text-[11px] text-amber-200/90 bg-amber-950/30 border border-amber-400/25 rounded-lg px-2.5 py-1.5 leading-snug">
+                            Pulsa Actualizar para cargar el diagnóstico comercial automático del mes.
                         </div>
                     </div>
                 </section>
@@ -2870,17 +3039,32 @@
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                             ${group.map(p => {
                                 const isSel = selectedIds.includes(p.id);
+                                const vipInfo = typeof window.getActiveSpartanVip === 'function' ? window.getActiveSpartanVip(p.name) : null;
+                                const isFundador = vipInfo && vipInfo.tier === 'fundador';
+                                const isVip = Boolean(vipInfo);
                                 const cardClass = isSel
                                     ? 'bg-cyan-500/25 border-2 border-cyan-300 shadow-[0_0_16px_rgba(0,229,255,0.4)]'
-                                    : 'bg-[#051426]/90 border border-cyan-500/25 hover:border-cyan-400/60';
+                                    : isFundador
+                                        ? 'bg-gradient-to-r from-[#1c1406]/95 to-[#081529]/95 border border-amber-400/75 shadow-[0_0_14px_rgba(251,191,36,0.18)] hover:border-amber-300'
+                                        : isVip
+                                            ? 'bg-gradient-to-r from-[#121622]/95 to-[#06182c]/95 border border-amber-400/45 hover:border-amber-300/80'
+                                            : 'bg-[#051426]/90 border border-cyan-500/25 hover:border-cyan-400/60';
+                                const vipBadgeHtml = isFundador
+                                    ? '<span class="px-1.5 py-0.5 rounded bg-amber-400/20 border border-amber-300/70 text-amber-200 font-orbitron font-black text-[9px] whitespace-nowrap shrink-0">👑 FUNDADOR</span>'
+                                    : isVip
+                                        ? '<span class="px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-400/55 text-amber-300 font-orbitron font-bold text-[9px] whitespace-nowrap shrink-0">⚡ VIP</span>'
+                                        : '';
                                 return `
                                     <div onclick="togglePlayerSelection('${p.id}')" class="cursor-pointer rounded-lg p-3 sm:p-2.5 transition flex items-center justify-between gap-2 select-none active:scale-[0.99] ${cardClass}">
                                         <div class="flex items-center gap-2.5 min-w-0">
                                             <div class="w-6 h-6 rounded flex items-center justify-center text-xs font-bold shrink-0 ${isSel ? 'bg-cyan-400 text-black' : 'bg-slate-800 text-slate-400 border border-slate-600'}">
                                                 ${isSel ? '<i class="fa-solid fa-check"></i>' : ''}
                                             </div>
-                                            <div class="truncate">
-                                                <div class="font-bold text-sm sm:text-base text-white truncate leading-tight">${p.name}</div>
+                                            <div class="min-w-0">
+                                                <div class="flex items-center gap-1.5 min-w-0">
+                                                    <span class="font-bold text-sm sm:text-base ${isFundador ? 'text-amber-100' : 'text-white'} truncate leading-tight">${p.name}</span>
+                                                    ${vipBadgeHtml}
+                                                </div>
                                                 <div class="text-[11px] text-cyan-300/90 font-orbitron font-semibold">${p.pts} PTS • Rango ${calculateRankFromPts(p.pts)}</div>
                                             </div>
                                         </div>
@@ -3217,17 +3401,19 @@
                 // Filas de jugadores
                 players.forEach((p, idx) => {
                     const ry = startY + teamHeaderH + idx * (rowH + rowGap);
+                    const vipInfo = typeof window.getActiveSpartanVip === 'function' ? window.getActiveSpartanVip(p.name) : null;
                     drawRoundedRect(ctx, padX + 24, ry, cardW - 48, rowH, 10);
                     ctx.fillStyle = theme.rowBg;
                     ctx.fill();
-                    ctx.strokeStyle = theme.rowBorder;
-                    ctx.lineWidth = 1.5;
+                    ctx.strokeStyle = vipInfo ? 'rgba(251, 191, 36, 0.78)' : theme.rowBorder;
+                    ctx.lineWidth = vipInfo ? 2.2 : 1.5;
                     ctx.stroke();
 
-                    // Gamertag
-                    ctx.fillStyle = '#ffffff';
+                    // Gamertag (+ distintivo VIP / Fundador)
+                    const vipPrefix = vipInfo ? (vipInfo.tier === 'fundador' ? '👑 ' : '⚡ ') : '';
+                    ctx.fillStyle = vipInfo ? '#fef08a' : '#ffffff';
                     ctx.font = 'bold 30px Rajdhani, sans-serif';
-                    ctx.fillText(p.name, padX + 44, ry + 47);
+                    ctx.fillText(vipPrefix + p.name, padX + 44, ry + 47);
 
                     // Badge Rango
                     const rankText = String(p.rank || 'B').toUpperCase();
@@ -5129,7 +5315,87 @@
         };
 
         const WOMPI_PAYMENT_URL = 'https://checkout.wompi.co/l/VPOS_eb77aV';
-        let _hofState = { approved: [], pending: [], loaded: false };
+        const DONATE_TIERS = {
+            apoyo: {
+                id: 'apoyo',
+                label: 'Apoyo Táctico',
+                amountCop: 5000,
+                amountText: '$5.000 COP',
+                note: '☕ <strong>Apoyo Táctico ($5.000 COP):</strong> tu Gamertag entra al Salón de la Fama y suma directo a la meta mensual.',
+                llaveHint: 'Envía $5.000 COP y aparece en el Salón de la Fama'
+            },
+            vip: {
+                id: 'vip',
+                label: 'Spartan VIP',
+                amountCop: 10000,
+                amountText: '$10.000 COP',
+                note: '⚡ <strong>Spartan VIP ($10.000 COP):</strong> insignia dorada <strong>⚡ VIP</strong> en el Roster oficial y en la tarjeta de equipos por 30 días.',
+                llaveHint: 'Envía $10.000 COP y activa tu insignia ⚡ VIP (30 días)'
+            },
+            fundador: {
+                id: 'fundador',
+                label: 'Spartan Fundador',
+                amountCop: 20000,
+                amountText: '$20.000 COP',
+                note: '👑 <strong>Spartan Fundador ($20.000 COP):</strong> marco dorado <strong>👑 FUNDADOR</strong> en el Roster por 30 días + prioridad en revisión de PTS.',
+                llaveHint: 'Envía $20.000 COP y activa tu marco 👑 FUNDADOR (30 días)'
+            }
+        };
+        let _selectedDonateTier = 'vip';
+        let _hofState = {
+            approved: [],
+            pending: [],
+            tournamentHall: [],
+            monthlyGoal: { monthLabel: 'Este mes', goalCop: 75000, raisedCop: 0, supportersCount: 0, pct: 0 },
+            activeVips: {},
+            loaded: false
+        };
+
+        window.getActiveSpartanVip = function(gamertag) {
+            const key = String(gamertag || '').trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+            if (!key || !_hofState.activeVips) return null;
+            const info = _hofState.activeVips[key];
+            if (!info) return null;
+            if (info.vipUntil && Date.now() >= Number(info.vipUntil)) return null;
+            return info;
+        };
+
+        window.selectDonateTier = function(tierId) {
+            const cfg = DONATE_TIERS[tierId] || DONATE_TIERS.vip;
+            _selectedDonateTier = cfg.id;
+            ['apoyo', 'vip', 'fundador'].forEach((id) => {
+                const btn = document.getElementById(`donateTierBtn-${id}`);
+                if (!btn) return;
+                const active = id === cfg.id;
+                btn.className = active
+                    ? 'ek-btn rounded-xl p-2.5 text-left bg-amber-500/15 border-2 border-amber-400 shadow-[0_0_16px_rgba(251,191,36,0.2)] transition flex flex-col justify-between gap-1'
+                    : 'ek-btn rounded-xl p-2.5 text-left bg-[#041122] border border-slate-700 hover:border-cyan-400/60 transition flex flex-col justify-between gap-1';
+            });
+            const noteEl = document.getElementById('donateTierBenefitNote');
+            if (noteEl) noteEl.innerHTML = cfg.note;
+            const llaveHint = document.getElementById('donateLlaveAmountHint');
+            if (llaveHint) llaveHint.textContent = cfg.llaveHint;
+        };
+
+        function formatCopShort(val) {
+            return '$' + Number(val || 0).toLocaleString('es-CO');
+        }
+
+        function renderMonthlyGoalBar() {
+            const g = _hofState.monthlyGoal || { monthLabel: 'Este mes', goalCop: 75000, raisedCop: 0, supportersCount: 0, passesCount: 0, pct: 0 };
+            const titleEl = document.getElementById('monthlyGoalTitle');
+            const amtEl = document.getElementById('monthlyGoalAmounts');
+            const supEl = document.getElementById('monthlyGoalSupporters');
+            const fillEl = document.getElementById('monthlyGoalBarFill');
+            if (titleEl) titleEl.textContent = `Meta ${g.monthLabel || 'del mes'} (VIP + Torneos)`;
+            if (amtEl) amtEl.textContent = `${formatCopShort(g.raisedCop)} / ${formatCopShort(g.goalCop)} COP`;
+            const supCount = Number(g.supportersCount || 0);
+            const passCount = Number(g.passesCount || 0);
+            const supText = `${supCount} ${supCount === 1 ? 'VIP' : 'VIPs'}`;
+            const passText = passCount > 0 ? ` · ${passCount} ${passCount === 1 ? 'torneo' : 'torneos'}` : '';
+            if (supEl) supEl.textContent = `${supText}${passText}`;
+            if (fillEl) fillEl.style.width = `${Math.max(0, Math.min(100, Number(g.pct || 0)))}%`;
+        }
 
         function escapeHofText(val) {
             return String(val || '').replace(/[&<>"']/g, (s) => ({
@@ -5181,6 +5447,7 @@
         }
 
         function registerHallOfFamePending(gamertag, message, channel, consentAccepted = true, policyVersion = 'privacidad-v1.0') {
+            const tierCfg = DONATE_TIERS[_selectedDonateTier] || DONATE_TIERS.vip;
             return fetch('/api/hall-of-fame', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -5189,16 +5456,31 @@
                     gamertag,
                     message,
                     channel,
+                    tier: tierCfg.id,
+                    amountCop: tierCfg.amountCop,
                     consentAccepted,
                     policyVersion
                 })
             }).then((r) => r.json()).catch(() => null);
         }
 
+        window.trackCommercialEvent = function(eventName) {
+            if (!eventName || typeof fetch !== 'function') return;
+            try {
+                fetch('/api/hall-of-fame', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action: 'track_event', event: String(eventName) }),
+                    keepalive: true
+                }).catch(() => {});
+            } catch (e) {}
+        };
+
         window.startWompiSupport = function() {
             const payload = validateDonateGamertag();
             if (!payload) return;
 
+            window.trackCommercialEvent('vip_wompi_click');
             // Abrir Wompi de forma síncrona dentro del clic para evitar bloqueos de popup en móvil/iOS
             window.open(WOMPI_PAYMENT_URL, '_blank', 'noopener,noreferrer');
 
@@ -5211,6 +5493,7 @@
             const payload = validateDonateGamertag();
             if (!payload) return;
 
+            window.trackCommercialEvent('vip_llave_click');
             const key = '@3105643224';
             const afterCopy = () => {
                 registerHallOfFamePending(payload.gamertag, payload.message, 'llave', payload.consentAccepted, payload.policyVersion).then(() => {
@@ -5234,7 +5517,23 @@
             return '<span class="px-2 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-400/45 text-cyan-200 text-[9px] font-orbitron font-bold uppercase whitespace-nowrap">Wompi</span>';
         }
 
+        function getHofTierBadgeHtml(tier, amountCop) {
+            const t = String(tier || 'vip').toLowerCase();
+            const amt = amountCop ? ` · ${formatCopShort(amountCop)}` : '';
+            if (t === 'fundador') {
+                return `<span class="px-2 py-0.5 rounded-full bg-amber-400/20 border border-amber-300/70 text-amber-200 text-[9px] font-orbitron font-black uppercase whitespace-nowrap">👑 Fundador${amt}</span>`;
+            }
+            if (t === 'apoyo') {
+                return `<span class="px-2 py-0.5 rounded-full bg-slate-700/70 border border-slate-500/60 text-slate-200 text-[9px] font-orbitron font-bold uppercase whitespace-nowrap">☕ Apoyo${amt}</span>`;
+            }
+            return `<span class="px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/50 text-amber-300 text-[9px] font-orbitron font-bold uppercase whitespace-nowrap">⚡ VIP${amt}</span>`;
+        }
+
         function renderHallOfFameViews() {
+            renderMonthlyGoalBar();
+            if (typeof window.renderRoster === 'function' && Array.isArray(window.roster) && window.roster.length > 0) {
+                window.renderRoster();
+            }
             const approved = Array.isArray(_hofState.approved) ? _hofState.approved : [];
             const tournamentHall = Array.isArray(_hofState.tournamentHall) ? _hofState.tournamentHall : [];
             const totalBadge = document.getElementById('hofTotalBadge');
@@ -5361,8 +5660,9 @@
                     pList.innerHTML = pending.map((item) => `
                         <div class="p-2.5 rounded-lg bg-[#090d14] border border-amber-400/35 flex flex-wrap items-center justify-between gap-2">
                             <div class="min-w-0">
-                                <div class="flex items-center gap-2">
+                                <div class="flex items-center gap-2 flex-wrap">
                                     <span class="font-orbitron font-bold text-xs text-white truncate">${escapeHofText(item.gamertag)}</span>
+                                    ${getHofTierBadgeHtml(item.tier, item.amountCop)}
                                     ${getHofChannelBadgeHtml(item.channel)}
                                 </div>
                                 <div class="text-[10px] text-slate-400 mt-0.5">${escapeHofText(item.dateLabel || '')}${item.message ? ` • "${escapeHofText(item.message)}"` : ''}</div>
@@ -5400,10 +5700,76 @@
             }
         }
 
+        let _lastCommercialAnalytics = null;
+
+        function renderAdminCommercialAnalytics(an) {
+            if (!an || typeof an !== 'object') return;
+            _lastCommercialAnalytics = an;
+
+            const semBadge = document.getElementById('adminComSemaforoBadge');
+            if (semBadge) {
+                const s = String(an.semaforo || 'ROJO').toUpperCase();
+                if (s === 'VERDE') {
+                    semBadge.textContent = '🟢 SEMÁFORO VERDE';
+                    semBadge.className = 'px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/60 text-emerald-200 text-[10px] font-orbitron font-bold whitespace-nowrap';
+                } else if (s === 'AMARILLO') {
+                    semBadge.textContent = '🟡 SEMÁFORO AMARILLO';
+                    semBadge.className = 'px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/60 text-amber-200 text-[10px] font-orbitron font-bold whitespace-nowrap';
+                } else {
+                    semBadge.textContent = '🔴 SEMÁFORO ROJO';
+                    semBadge.className = 'px-2 py-0.5 rounded-full bg-rose-500/20 border border-rose-400/60 text-rose-200 text-[10px] font-orbitron font-bold whitespace-nowrap';
+                }
+            }
+
+            const monthLbl = document.getElementById('adminComMonthLabel');
+            if (monthLbl) {
+                monthLbl.textContent = `Resumen comercial de ${an.monthLabel || 'este mes'} · Meta ${formatCopShort(an.goalCop)} COP (${an.goalPct || 0}%).`;
+            }
+
+            const setText = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = String(val); };
+            const rev = an.revenue || {};
+            const vip = an.vip || {};
+            const pas = an.passes || {};
+            const com = an.community || {};
+            const fun = an.funnel || {};
+            const mb = pas.monthByType || {};
+
+            setText('adminComRevMonth', `${formatCopShort(rev.totalMonthCop || 0)} COP`);
+            setText('adminComRevSplit', `VIP ${formatCopShort(rev.vipMonthCop || 0)} · Pases ${formatCopShort(rev.passMonthCop || 0)} (${an.goalPct || 0}% meta)`);
+            setText('adminComVipActive', vip.activeCount || 0);
+            setText('adminComVipSub', `${vip.pendingCount || 0} pend. · Conv. ${vip.conversionPct || 0}%`);
+            setText('adminComPassesMonth', pas.activatedMonth || 0);
+            setText('adminComPassesSub', `Exp ${mb.express || 0} · Pro ${mb.pro || 0} · Leg ${mb.legends || 0} · Dlx ${mb.deluxe || 0}`);
+            setText('adminComRosterCount', `${com.rosterCount || 0} Spartans`);
+            setText('adminComCommunitySub', `${com.profilesCount || 0} cuentas (${com.accountAdoptionPct || 0}%) · ${com.seasonMatchesCount || 0} partidas`);
+            setText('adminComHistoricRev', `Histórico acumulado: ${formatCopShort(rev.totalHistoricCop || 0)} COP`);
+
+            setText('adminFunnelVipOpen', fun.vipModalOpen || 0);
+            setText('adminFunnelVipLlave', fun.vipLlaveClick || 0);
+            setText('adminFunnelVipWompi', fun.vipWompiClick || 0);
+            setText('adminFunnelPassOpen', fun.passModalOpen || 0);
+            setText('adminFunnelPassWa', fun.passWaClick || 0);
+            setText('adminFunnelVisionOk', fun.visionScoreboardOk || 0);
+            setText('adminComRecommendation', `💡 Director Comercial: ${an.recommendation || ''}`);
+        }
+
+        window.copyCommercialAnalyticsJson = function() {
+            if (!_lastCommercialAnalytics) {
+                showToast('Pulsa Actualizar primero para cargar la analítica.', 'info');
+                return;
+            }
+            const txt = JSON.stringify(_lastCommercialAnalytics, null, 2);
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(txt).then(() => {
+                    showToast('¡Resumen JSON copiado! Pégalo a tu Director Comercial IA para el siguiente ciclo.', 'success');
+                }).catch(() => showToast('No se pudo copiar al portapapeles.', 'error'));
+            }
+        };
+
         window.loadHallOfFameData = async function(includePending = false) {
             try {
                 const wantPending = Boolean(includePending && _activeMasterAdminKey);
-                const url = `/api/hall-of-fame?t=${Date.now()}${wantPending ? '&includePending=1' : ''}`;
+                const url = `/api/hall-of-fame?t=${Date.now()}${wantPending ? '&includePending=1&includeAnalytics=1' : ''}`;
                 const headers = wantPending ? { 'x-admin-key': _activeMasterAdminKey } : {};
                 const res = await fetch(url, { cache: 'no-store', headers });
                 const data = await res.json();
@@ -5412,10 +5778,15 @@
                         approved: Array.isArray(data.approved) ? data.approved : [],
                         pending: wantPending && Array.isArray(data.pending) ? data.pending : _hofState.pending,
                         tournamentHall: Array.isArray(data.tournamentHall) ? data.tournamentHall : (_hofState.tournamentHall || []),
+                        monthlyGoal: data.monthlyGoal || _hofState.monthlyGoal,
+                        activeVips: data.activeVips || _hofState.activeVips || {},
                         loaded: true
                     };
                     renderHallOfFameViews();
-                    if (wantPending) renderAdminHallOfFame();
+                    if (wantPending) {
+                        renderAdminHallOfFame();
+                        if (data.analytics) renderAdminCommercialAnalytics(data.analytics);
+                    }
                 }
             } catch (e) {}
         };
@@ -5440,11 +5811,14 @@
                         approved: data.approved || [],
                         pending: data.pending || [],
                         tournamentHall: _hofState.tournamentHall || [],
+                        monthlyGoal: data.monthlyGoal || _hofState.monthlyGoal,
+                        activeVips: data.activeVips || {},
                         loaded: true
                     };
                     renderHallOfFameViews();
                     renderAdminHallOfFame();
-                    showToast('¡Spartan aprobado en el Salón de la Fama!', 'success');
+                    window.loadHallOfFameData(true);
+                    showToast('¡Spartan aprobado y su insignia VIP ya brilla en el Roster!', 'success');
                 } else {
                     showToast(data?.error || 'No se pudo aprobar.', 'error');
                 }
@@ -5473,10 +5847,13 @@
                         approved: data.approved || [],
                         pending: data.pending || [],
                         tournamentHall: _hofState.tournamentHall || [],
+                        monthlyGoal: data.monthlyGoal || _hofState.monthlyGoal,
+                        activeVips: data.activeVips || {},
                         loaded: true
                     };
                     renderHallOfFameViews();
                     renderAdminHallOfFame();
+                    window.loadHallOfFameData(true);
                     showToast('Registro actualizado.', 'info');
                 } else {
                     showToast(data?.error || 'No se pudo eliminar.', 'error');
@@ -5492,6 +5869,7 @@
                 return;
             }
             const tagInp = document.getElementById('adminHofManualTag');
+            const tierInp = document.getElementById('adminHofManualTier');
             const chInp = document.getElementById('adminHofManualChannel');
             const msgInp = document.getElementById('adminHofManualMsg');
             const gamertag = (tagInp?.value || '').replace(/\s+/g, ' ').trim();
@@ -5500,6 +5878,8 @@
                 tagInp?.focus();
                 return;
             }
+            const tierId = tierInp?.value || 'vip';
+            const tierCfg = DONATE_TIERS[tierId] || DONATE_TIERS.vip;
             try {
                 const res = await fetch('/api/hall-of-fame', {
                     method: 'POST',
@@ -5510,7 +5890,9 @@
                     body: JSON.stringify({
                         action: 'add_approved',
                         gamertag,
-                        channel: chInp?.value || 'wompi',
+                        tier: tierCfg.id,
+                        amountCop: tierCfg.amountCop,
+                        channel: chInp?.value || 'llave',
                         message: (msgInp?.value || '').trim()
                     })
                 });
@@ -5522,10 +5904,13 @@
                         approved: data.approved || [],
                         pending: data.pending || [],
                         tournamentHall: _hofState.tournamentHall || [],
+                        monthlyGoal: data.monthlyGoal || _hofState.monthlyGoal,
+                        activeVips: data.activeVips || {},
                         loaded: true
                     };
                     renderHallOfFameViews();
                     renderAdminHallOfFame();
+                    window.loadHallOfFameData(true);
                     showToast(`¡${gamertag} agregado al Salón de la Fama!`, 'success');
                 } else {
                     showToast(data?.error || 'No se pudo agregar.', 'error');
@@ -5555,10 +5940,17 @@
             if (m) { m.classList.add('hidden'); m.classList.remove('flex'); }
         };
 
-        window.openDonateModal = function() {
+        window.openDonateModal = function(initialTier) {
+            window.trackCommercialEvent?.('vip_modal_open');
             const modal = document.getElementById('donateModal');
             const consentCb = document.getElementById('donateConsentCheckbox');
+            const gtInp = document.getElementById('donateGamertagInput');
             if (consentCb) consentCb.checked = false;
+            window.selectDonateTier(initialTier || 'vip');
+            if (gtInp && !gtInp.value.trim()) {
+                const linkedGt = window.HaloCommunityHub?.getLinkedGamertag?.() || window.HaloCommunityHub?.getState?.()?.profile?.gamertag || '';
+                if (linkedGt) gtInp.value = linkedGt;
+            }
             window.clearDonateGamertagError();
             if (modal) {
                 modal.classList.remove('hidden');
@@ -5566,6 +5958,12 @@
             }
             window.loadHallOfFameData(false);
         };
+
+        document.addEventListener('DOMContentLoaded', () => {
+            setTimeout(() => {
+                if (!_hofState.loaded) window.loadHallOfFameData(false);
+            }, 1200);
+        });
 
         window.closeDonateModal = function() {
             const modal = document.getElementById('donateModal');
@@ -6036,8 +6434,8 @@
             </button>
 
             <div class="relative bg-black aspect-video w-full">
-                <video id="torneoPromoVideo" class="w-full h-full object-contain" playsinline preload="metadata" controls controlsList="nodownload">
-                    <source src="assets/torneo-promo.mp4?v=20261205c" type="video/mp4">
+                <video id="torneoPromoVideo" class="w-full h-full object-contain" playsinline preload="metadata" poster="assets/torneo-promo-poster.jpg?v=20261221" controls controlsList="nodownload">
+                    <source src="assets/torneo-promo.mp4?v=20261221" type="video/mp4">
                 </video>
                 <button type="button" id="torneoPromoUnmuteBtn" onclick="window.HaloTorneoPromo?.unmute()"
                     class="hidden absolute bottom-14 left-1/2 -translate-x-1/2 z-20 px-4 py-2 rounded-full bg-[#c9a255] hover:bg-[#dfb868] text-black font-orbitron font-bold text-xs shadow-xl flex items-center gap-2">
@@ -6047,21 +6445,21 @@
 
             <div class="px-4 py-3 bg-[#0f131b] border-t border-[#c9a255]/30 flex flex-wrap items-center justify-between gap-2">
                 <div class="flex items-center gap-2 text-xs">
-                    <span class="px-2 py-0.5 rounded bg-cyan-500/20 border border-cyan-400/50 text-cyan-200 font-orbitron font-bold text-[10px]">PASE SPARTAN</span>
-                    <span class="text-slate-200 font-semibold">Partidas &amp; MVP • Dúo / Némesis • Clips • Torneos HCS • Tribunal</span>
+                    <span class="px-2 py-0.5 rounded bg-amber-500/20 border border-amber-400/50 text-amber-200 font-orbitron font-bold text-[10px]">NOVEDADES</span>
+                    <span class="text-slate-200 font-semibold">Spartan VIP ($10k) • Foto IA Marcadores • Pass Express ($15k)</span>
                 </div>
                 <div class="flex flex-wrap items-center gap-2 ml-auto">
                     <button type="button" onclick="window.HaloTorneoPromo?.shareWhatsApp()"
                         class="px-3 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/60 text-emerald-200 font-orbitron font-bold text-xs transition shadow flex items-center gap-1.5">
                         <i class="fa-brands fa-whatsapp text-sm"></i> Compartir
                     </button>
-                    <button type="button" onclick="window.HaloTorneoPromo?.openPaseSpartan()"
-                        class="px-3.5 py-1.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/60 text-cyan-100 font-orbitron font-bold text-xs transition shadow">
-                        ⭐ Activar Pase Spartan
-                    </button>
                     <button type="button" onclick="window.HaloTorneoPromo?.goToTorneo()"
-                        class="px-3.5 py-1.5 rounded-lg bg-[#c9a255] hover:bg-[#dfb868] text-black font-orbitron font-bold text-xs transition shadow">
-                        🏆 Ir al Modo Torneo
+                        class="px-3.5 py-1.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/60 text-cyan-100 font-orbitron font-bold text-xs transition shadow">
+                        🔥 Pass Express ($15k)
+                    </button>
+                    <button type="button" onclick="window.HaloTorneoPromo?.openVipSupport()"
+                        class="px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-amber-400 to-yellow-300 hover:from-amber-300 hover:to-yellow-200 text-black font-orbitron font-black text-xs transition shadow-[0_0_16px_rgba(251,191,36,0.35)]">
+                        ⚡ Ser Spartan VIP ($10k)
                     </button>
                 </div>
             </div>
@@ -6071,7 +6469,7 @@
     <script>
         (function initHaloTorneoPromo() {
             const PROMO_DOC_URL = 'https://firestore.googleapis.com/v1/projects/halomatch-d9240/databases/(default)/documents/artifacts/halomatch-d9240/public/data/tournamentMeta/promoConfig';
-            const DEFAULT_START_AT = new Date('2026-11-22T01:00:00Z').getTime();
+            const DEFAULT_START_AT = new Date('2026-12-21T20:00:00Z').getTime();
             const THREE_DAYS_MS = 3 * 24 * 60 * 60 * 1000;
             let autoPlayedThisVisit = false;
 
@@ -6084,7 +6482,7 @@
                 return { mode, startAt, durationDays, updatedAt };
             }
 
-            const PROMO_CACHE_KEY = 'halomatch_promo_cfg_v1';
+            const PROMO_CACHE_KEY = 'halomatch_promo_cfg_v2';
             const PROMO_CACHE_TTL_MS = 10 * 60 * 1000;
 
             async function getPromoConfig(forceFresh = false) {
@@ -6203,6 +6601,10 @@
                 if (params.get('torneo')) return;
                 const trnOverlay = document.getElementById('tournamentModuleOverlay');
                 if (trnOverlay && !trnOverlay.classList.contains('hidden')) return;
+                const adminOverlay = document.getElementById('adminCommandCenter');
+                const adminLoginModal = document.getElementById('adminModal');
+                const donateOverlay = document.getElementById('donateModal');
+                if ((adminOverlay && !adminOverlay.classList.contains('hidden')) || (adminLoginModal && !adminLoginModal.classList.contains('hidden')) || (donateOverlay && !donateOverlay.classList.contains('hidden'))) return;
                 autoPlayedThisVisit = true;
                 if (params.get('trailer') === '1') {
                     openPromoModal();
@@ -6217,14 +6619,13 @@
             function shareWhatsApp() {
                 const url = 'https://halomatch.vercel.app/?trailer=1';
                 const msg = [
-                    '🎮 *HALO MATCH — Pase Spartan & Torneos HCS*',
-                    'Mira el tráiler oficial y activa gratis tu Pase Spartan con Google o Discord:',
-                    '• Registra tus 4v4 / 3v3 / 2v2 y vota al MVP',
-                    '• Descubre tu Mejor Compañero y tu Némesis',
-                    '• Sube tu Clip de la Semana y apúntate al 4v4 de hoy',
-                    '• Torneos HCS con Parcero Bot y Tribunal sin trampas',
+                    '⚡ *HALO MATCH — Actualización Oficial (VIP · Foto IA · Pass Express)*',
+                    'Ya somos 91 Spartans jugando parejo cada noche. Mira el nuevo tráiler (40s):',
+                    '• ⚡ Spartan VIP ($10k) / 👑 Fundador ($20k): marco dorado 30 días en el Roster + tarjeta WhatsApp',
+                    '• 📸 Foto IA gratis: sube pantallazo del marcador y activa Dúo, Némesis y MVP en 3s',
+                    '• 🔥 Pass Express ($15k): arma tu copa relámpago de hasta 20 jugadores (y suma a la meta de $75k)',
                     '',
-                    '👉 Entra aquí y mira el tráiler:',
+                    '👉 Entra y mira el tráiler:',
                     url
                 ].join('\n');
                 window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
@@ -6234,6 +6635,13 @@
                 closePromoModal();
                 if (typeof window.openTournamentModule === 'function') {
                     window.openTournamentModule('create');
+                }
+            }
+
+            function openVipSupport() {
+                closePromoModal();
+                if (typeof window.openDonateModal === 'function') {
+                    window.openDonateModal('vip');
                 }
             }
 
@@ -6253,6 +6661,7 @@
                 close: closePromoModal,
                 unmute: unmutePromo,
                 goToTorneo,
+                openVipSupport,
                 openPaseSpartan,
                 shareWhatsApp,
                 maybeAutoOpenAfterMenu,

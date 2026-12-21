@@ -67,6 +67,75 @@ export default async function handler(req, res) {
     }
     body = body || {};
 
+    // ========================================================================
+    // MODO VISIÓN ($0): LEER MARCADOR DE PARTIDA PERSONALIZADA HALO INFINITE
+    // ========================================================================
+    if (String(body.action || '').trim() === 'parse_scoreboard') {
+        const rawB64 = String(body.imageBase64 || '').replace(/^data:[^;]+;base64,/, '').trim();
+        const mimeType = ['image/jpeg', 'image/png', 'image/webp'].includes(body.mimeType) ? body.mimeType : 'image/jpeg';
+        if (!rawB64 || rawB64.length > 4_500_000) {
+            return res.status(400).json({ ok: false, error: 'Imagen inválida o demasiado grande (máx. 3 MB).' });
+        }
+        const eagleList = Array.isArray(body.eaglePlayers) ? body.eaglePlayers.slice(0, 8) : [];
+        const cobraList = Array.isArray(body.cobraPlayers) ? body.cobraPlayers.slice(0, 8) : [];
+
+        const visionPrompt = `Eres un lector preciso de marcadores finales (Post-Game Carnage Report) de Halo Infinite.
+Analiza la imagen y devuelve EXCLUSIVAMENTE un JSON válido sin texto extra:
+{
+  "winnerSide": "eagle" | "cobra" | null,
+  "eagleScore": number | null,
+  "cobraScore": number | null,
+  "mapName": string | null,
+  "modeName": string | null,
+  "mvpGamertag": string | null,
+  "summaryNote": string
+}
+Reglas estrictas:
+- Si recibes listas de jugadores esperados (Equipo Azul/Eagle y Equipo Rojo/Cobra), empareja qué equipo del marcador corresponde a Eagle y cuál a Cobra.
+- Para partidas individuales (Slayer 50-44, Oddball 2-1, CTF 3-2) devuelve el marcador visible; si es marcador de serie o solo indica quién ganó una partida, pon winnerSide correctamente.
+- Elige mvpGamertag como el jugador con mejor puntaje/KDA del equipo ganador (usando el gamertag exacto de la lista esperada si coincide).
+- NUNCA inventes datos borrosos: si algo no se lee claro, devuelve null y explícalo breve en summaryNote (español de Colombia).`;
+
+        const vController = new AbortController();
+        const vTimeout = setTimeout(() => vController.abort(), 12000);
+        try {
+            const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey.trim())}`;
+            const vRes = await fetch(endpoint, {
+                method: 'POST',
+                signal: vController.signal,
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    contents: [{
+                        role: 'user',
+                        parts: [
+                            { text: `${visionPrompt}\nJugadores esperados:\nEquipo Azul (Eagle): ${JSON.stringify(eagleList)}\nEquipo Rojo (Cobra): ${JSON.stringify(cobraList)}` },
+                            { inlineData: { mimeType, data: rawB64 } }
+                        ]
+                    }],
+                    generationConfig: {
+                        temperature: 0.1,
+                        maxOutputTokens: 450,
+                        responseMimeType: 'application/json'
+                    }
+                })
+            });
+            clearTimeout(vTimeout);
+            if (!vRes.ok) {
+                return res.status(200).json({ ok: false, error: `Gemini Vision respondió ${vRes.status}. Puedes escribir el marcador manualmente.` });
+            }
+            const vJson = await vRes.json();
+            const vText = vJson?.candidates?.[0]?.content?.parts?.[0]?.text;
+            if (!vText) {
+                return res.status(200).json({ ok: false, error: 'No se pudo leer texto del marcador en la foto.' });
+            }
+            const parsed = JSON.parse(vText);
+            return res.status(200).json({ ok: true, model: 'gemini-2.5-flash', data: parsed });
+        } catch (err) {
+            clearTimeout(vTimeout);
+            return res.status(200).json({ ok: false, error: err?.name === 'AbortError' ? 'Tiempo agotado leyendo la foto.' : 'No se pudo procesar la foto del marcador.' });
+        }
+    }
+
     const {
         gamertag = 'Spartan',
         stats = {},

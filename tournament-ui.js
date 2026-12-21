@@ -9,6 +9,7 @@
 
     const FALLBACK_ARENA_PLANS = {
         casual: { id: 'casual', name: 'Casual', priceCop: 0, maxPlayers: 16, requiresPin: false, allowBracketAdmin: false },
+        express: { id: 'express', name: 'Pass Express', priceCop: 15000, maxPlayers: 20, requiresPin: true, allowBracketAdmin: false },
         pro: { id: 'pro', name: 'Pass Pro', priceCop: 50000, maxPlayers: 60, requiresPin: true, allowBracketAdmin: false },
         legends: { id: 'legends', name: 'Pass Legends', priceCop: 80000, maxPlayers: 100, requiresPin: true, allowBracketAdmin: true },
         deluxe: { id: 'deluxe', name: 'Pass Deluxe', priceCop: 100000, maxPlayers: 999, requiresPin: true, allowBracketAdmin: true }
@@ -864,7 +865,7 @@
 
             <!-- POP-UP COMPARADOR DE PASES (EMIL KOWALSKI) -->
             <div id="trnPassPickerModal" class="ap-modal-backdrop fixed inset-0 bg-black/85 backdrop-blur-md z-[105] hidden items-start md:items-center justify-center p-3 sm:p-5 overflow-y-auto">
-                <div class="ap-modal-panel my-auto max-w-4xl w-full rounded-2xl bg-[#0e131d] border border-slate-700/80 shadow-2xl overflow-hidden">
+                <div class="ap-modal-panel my-auto max-w-5xl w-full rounded-2xl bg-[#0e131d] border border-slate-700/80 shadow-2xl overflow-hidden">
                     <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between gap-3 bg-[#111826]">
                         <div>
                             <span class="text-[10px] font-orbitron text-[#c9a255] tracking-widest uppercase">PASES OFICIALES HALOMATCH</span>
@@ -874,7 +875,30 @@
                     </div>
 
                     <div class="p-4 sm:p-5 space-y-4">
-                        <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5" id="trnArenaPlansGrid">
+                        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3.5" id="trnArenaPlansGrid">
+                            <div id="trnPlanBtn-express" data-plan-type="express" data-selected="false" role="button" tabindex="0" class="ap-card rounded-2xl p-4 flex flex-col justify-between gap-4 cursor-pointer border border-emerald-400/45 bg-emerald-950/20">
+                                <div class="space-y-3">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <span class="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-400/45 flex items-center justify-center text-emerald-300"><i class="fa-solid fa-fire text-sm"></i></span>
+                                        <div class="flex items-center gap-1.5">
+                                            <span class="ap-cap-pill px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/45 text-emerald-200 font-orbitron font-bold text-[10px]">HASTA 20</span>
+                                            <span class="ap-check-dot"><i class="fa-solid fa-check text-[9px]"></i></span>
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <div class="font-orbitron font-extrabold text-base text-white">Pass Express</div>
+                                        <div class="text-[11px] text-emerald-200/90 mt-0.5">Copas relámpago y torneos cortos</div>
+                                    </div>
+                                    <ul class="space-y-1.5 text-[11px] text-slate-200 border-t border-slate-800/80 pt-3">
+                                        <li class="flex items-start gap-2"><i class="fa-solid fa-check text-emerald-400 text-[10px] mt-1"></i><span>Hasta <strong>20 jugadores</strong> inscritos</span></li>
+                                        <li class="flex items-start gap-2"><i class="fa-solid fa-check text-emerald-400 text-[10px] mt-1"></i><span>Clave única de 6 dígitos (48h)</span></li>
+                                        <li class="flex items-start gap-2"><i class="fa-solid fa-check text-emerald-400 text-[10px] mt-1"></i><span>Balanceo estricto + Mapas + Parcero Bot</span></li>
+                                        <li class="flex items-start gap-2"><i class="fa-solid fa-check text-emerald-400 text-[10px] mt-1"></i><span>Historial oficial de Campeones</span></li>
+                                    </ul>
+                                </div>
+                                <button type="button" data-pick-pass="express" class="ek-btn w-full py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/60 text-emerald-100 font-orbitron font-bold text-xs">Elegir Pass Express</button>
+                            </div>
+
                             <div id="trnPlanBtn-pro" data-plan-type="pro" data-selected="true" role="button" tabindex="0" class="ap-card ap-card-pro rounded-2xl p-4 flex flex-col justify-between gap-4 cursor-pointer">
                                 <div class="space-y-3">
                                     <div class="flex items-center justify-between gap-2">
@@ -1429,6 +1453,7 @@
     function openPassPickerModal() {
         const modal = document.getElementById('trnPassPickerModal');
         if (!modal) return;
+        if (typeof window.trackCommercialEvent === 'function') window.trackCommercialEvent('pass_modal_open');
         refreshArenaPassUI();
         modal.classList.remove('hidden');
         modal.classList.add('flex');
@@ -1465,6 +1490,14 @@
         const capEl = document.getElementById('trnSelectedPassCap');
         const sumEl = document.getElementById('trnSelectedPassSummary');
         const metaByTier = {
+            express: {
+                cardCls: 'ap-card rounded-xl p-3 flex flex-wrap items-center justify-between gap-3 border border-emerald-400/55 bg-emerald-950/25',
+                iconWrapCls: 'w-9 h-9 rounded-lg bg-emerald-500/15 border border-emerald-400/45 flex items-center justify-center text-emerald-300 shrink-0',
+                iconHtml: '<i class="fa-solid fa-fire text-sm"></i>',
+                capCls: 'ap-cap-pill px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/45 text-emerald-200 font-orbitron font-bold text-[10px]',
+                capTxt: 'HASTA 20',
+                summary: 'Hasta 20 jugadores · Copas relámpago · Balanceo estricto + Parcero Bot'
+            },
             pro: {
                 cardCls: 'ap-card ap-card-pro rounded-xl p-3 flex flex-wrap items-center justify-between gap-3',
                 iconWrapCls: 'w-9 h-9 rounded-lg bg-cyan-500/15 border border-cyan-400/45 flex items-center justify-center text-cyan-300 shrink-0',
@@ -1504,7 +1537,7 @@
         // Mostrar campos opcionales de Legends / Deluxe
         const extrasBox = document.getElementById('trnPassExtrasBox');
         const streamWrap = document.getElementById('trnStreamWrap');
-        if (extrasBox) extrasBox.classList.toggle('hidden', planType === 'pro');
+        if (extrasBox) extrasBox.classList.toggle('hidden', planType === 'pro' || planType === 'express');
         if (streamWrap) streamWrap.classList.toggle('hidden', planType !== 'deluxe');
 
         const pinBox = document.getElementById('trnArenaPinBox');
@@ -1512,6 +1545,14 @@
         const pinPlanTitle = document.getElementById('trnArenaPinPlanTitle');
         const waPinBtn = document.getElementById('trnWhatsappPinBtn');
         const modalWaBtn = document.getElementById('trnModalWaBtn');
+        if (waPinBtn && !waPinBtn.dataset.trackBound) {
+            waPinBtn.dataset.trackBound = '1';
+            waPinBtn.addEventListener('click', () => window.trackCommercialEvent?.('pass_wa_click'));
+        }
+        if (modalWaBtn && !modalWaBtn.dataset.trackBound) {
+            modalWaBtn.dataset.trackBound = '1';
+            modalWaBtn.addEventListener('click', () => window.trackCommercialEvent?.('pass_wa_click'));
+        }
         const modalIdEl = document.getElementById('trnModalIdLabel');
         const trnName = (document.getElementById('trnCfgName')?.value || '').trim() || 'MI TORNEO HALO';
         const trnId = (document.getElementById('trnCfgId')?.value || '').trim().toUpperCase() || 'TRN-XXXXXX';
