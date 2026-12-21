@@ -5628,7 +5628,10 @@
                                 <i class="fa-solid fa-shield-halved text-amber-300 text-xs shrink-0"></i>
                                 <span class="font-orbitron font-bold text-xs text-white truncate">${escapeHofText(item.gamertag)}</span>
                             </div>
-                            ${getHofChannelBadgeHtml(item.channel)}
+                            <div class="flex items-center gap-1 shrink-0">
+                                ${getHofTierBadgeHtml(item.tier)}
+                                ${getHofChannelBadgeHtml(item.channel)}
+                            </div>
                         </div>
                     `).join('');
                 }
@@ -5657,7 +5660,10 @@
                                         <div class="text-[10px] text-slate-400">${escapeHofText(item.dateLabel || 'Spartan Honorario')}</div>
                                     </div>
                                 </div>
-                                ${getHofChannelBadgeHtml(item.channel)}
+                                <div class="flex items-center gap-1 shrink-0 flex-wrap justify-end">
+                                    ${getHofTierBadgeHtml(item.tier)}
+                                    ${getHofChannelBadgeHtml(item.channel)}
+                                </div>
                             </div>
                             ${item.message ? `<p class="text-[11px] text-cyan-100/85 italic border-t border-cyan-500/15 pt-1.5">"${escapeHofText(item.message)}"</p>` : ''}
                         </div>
@@ -5693,7 +5699,12 @@
                                 </div>
                                 <div class="text-[10px] text-slate-400 mt-0.5">${escapeHofText(item.dateLabel || '')}${item.message ? ` • "${escapeHofText(item.message)}"` : ''}</div>
                             </div>
-                            <div class="flex items-center gap-1.5 shrink-0">
+                            <div class="flex items-center gap-1.5 shrink-0 flex-wrap">
+                                <select id="adminHofApproveTier_${escapeHofText(item.id)}" aria-label="Confirmar nivel recibido" class="px-2 py-1 rounded-lg bg-[#050a12] border border-amber-400/45 text-[10px] font-orbitron font-bold text-amber-200 focus:outline-none focus:border-amber-300">
+                                    <option value="apoyo" ${String(item.tier || '').toLowerCase() === 'apoyo' ? 'selected' : ''}>☕ $5k Apoyo</option>
+                                    <option value="vip" ${!item.tier || String(item.tier).toLowerCase() === 'vip' ? 'selected' : ''}>⚡ $10k VIP</option>
+                                    <option value="fundador" ${String(item.tier || '').toLowerCase() === 'fundador' ? 'selected' : ''}>👑 $20k Fundador</option>
+                                </select>
                                 <button type="button" onclick="adminApproveHof('${escapeHofText(item.id)}')" class="ek-btn px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/60 text-emerald-200 font-orbitron font-bold text-[10px]">
                                     <i class="fa-solid fa-check mr-1"></i>Aprobar
                                 </button>
@@ -5713,8 +5724,9 @@
                 } else {
                     aList.innerHTML = approved.map((item) => `
                         <div class="px-2.5 py-1.5 rounded-lg bg-[#090d14] border border-slate-800 flex items-center justify-between gap-2">
-                            <div class="min-w-0 flex items-center gap-2">
+                            <div class="min-w-0 flex items-center gap-2 flex-wrap">
                                 <span class="font-orbitron font-bold text-xs text-amber-200 truncate">${escapeHofText(item.gamertag)}</span>
+                                ${getHofTierBadgeHtml(item.tier, item.amountCop)}
                                 ${getHofChannelBadgeHtml(item.channel)}
                             </div>
                             <button type="button" onclick="adminDeleteHof('${escapeHofText(item.id)}')" class="ek-btn px-2 py-1 rounded bg-slate-800 hover:bg-rose-500/25 border border-slate-700 hover:border-rose-400/50 text-slate-300 hover:text-rose-200 text-[10px]" title="Quitar del Salón">
@@ -5822,6 +5834,14 @@
                 showToast('Sesión admin requerida.', 'error');
                 return;
             }
+            const selEl = document.getElementById(`adminHofApproveTier_${id}`);
+            const confirmedTierId = selEl?.value || '';
+            const tierCfg = confirmedTierId && DONATE_TIERS[confirmedTierId] ? DONATE_TIERS[confirmedTierId] : null;
+            const bodyPayload = { action: 'approve', id };
+            if (tierCfg) {
+                bodyPayload.tier = tierCfg.id;
+                bodyPayload.amountCop = tierCfg.amountCop;
+            }
             try {
                 const res = await fetch('/api/hall-of-fame', {
                     method: 'POST',
@@ -5829,7 +5849,7 @@
                         'Content-Type': 'application/json',
                         'x-admin-key': _activeMasterAdminKey
                     },
-                    body: JSON.stringify({ action: 'approve', id })
+                    body: JSON.stringify(bodyPayload)
                 });
                 const data = await res.json();
                 if (data && data.ok) {
@@ -5844,7 +5864,12 @@
                     renderHallOfFameViews();
                     renderAdminHallOfFame();
                     window.loadHallOfFameData(true);
-                    showToast('¡Spartan aprobado y su insignia VIP ya brilla en el Roster!', 'success');
+                    const msgOk = tierCfg?.id === 'fundador'
+                        ? '¡Aprobado como 👑 Fundador ($20k)! Su marco dorado ya brilla 30 días en el Roster.'
+                        : tierCfg?.id === 'apoyo'
+                            ? '¡Aprobado como ☕ Apoyo ($5k)! Sumado a la meta y al Salón de la Fama.'
+                            : '¡Aprobado como ⚡ Spartan VIP ($10k)! Su insignia ya brilla 30 días en el Roster.';
+                    showToast(msgOk, 'success');
                 } else {
                     showToast(data?.error || 'No se pudo aprobar.', 'error');
                 }
