@@ -1560,7 +1560,7 @@
                 </span>
 
                 <!-- Casilla obligatoria SIN pre-marcar (Ley 1581 de 2012) -->
-                <label class="flex items-start gap-2.5 p-2.5 rounded-lg bg-[#030b16] border border-cyan-500/30 cursor-pointer select-none">
+                <label id="donateConsentBox" class="flex items-start gap-2.5 p-2.5 rounded-lg bg-[#030b16] border border-cyan-500/30 cursor-pointer select-none transition">
                     <input id="donateConsentCheckbox" type="checkbox" onchange="clearDonateGamertagError()" class="mt-0.5 w-4 h-4 accent-cyan-400 rounded shrink-0">
                     <span class="text-[11px] text-slate-300 leading-snug">
                         He leído y autorizo el tratamiento de mi Gamertag o Nombre conforme a la
@@ -1589,15 +1589,20 @@
                 </div>
 
                 <!-- Canal Tarjetas / PSE: Wompi -->
-                <div class="p-3 rounded-xl bg-[#05162b] border border-cyan-400/45 flex items-center justify-between gap-3">
-                    <div class="min-w-0">
-                        <span class="text-[10px] font-orbitron font-extrabold uppercase tracking-wider text-cyan-300 block">Wompi • Bancolombia / PSE / Tarjeta</span>
-                        <p class="text-[10px] text-slate-300 mt-0.5">Pago en línea con PSE, Nequi, Daviplata o tarjeta.</p>
+                <div class="p-3 rounded-xl bg-[#05162b] border border-cyan-400/45 space-y-2">
+                    <div class="flex items-center justify-between gap-3">
+                        <div class="min-w-0">
+                            <span class="text-[10px] font-orbitron font-extrabold uppercase tracking-wider text-cyan-300 block">Wompi • Bancolombia / PSE / Tarjeta</span>
+                            <p class="text-[10px] text-slate-300 mt-0.5">Pago en línea con PSE, Nequi, Daviplata o tarjeta.</p>
+                        </div>
+                        <button type="button" onclick="startWompiSupport()" class="ek-btn shrink-0 min-h-[40px] px-3 py-1.5 rounded-lg bg-cyan-400 hover:bg-cyan-300 text-black font-orbitron font-black text-[11px] flex items-center gap-1.5">
+                            <i class="fa-solid fa-bolt"></i>
+                            <span>Wompi →</span>
+                        </button>
                     </div>
-                    <button type="button" onclick="startWompiSupport()" class="ek-btn shrink-0 min-h-[40px] px-3 py-1.5 rounded-lg bg-cyan-400 hover:bg-cyan-300 text-black font-orbitron font-black text-[11px] flex items-center gap-1.5">
-                        <i class="fa-solid fa-bolt"></i>
-                        <span>Wompi →</span>
-                    </button>
+                    <a id="wompiDirectFallbackLink" href="https://checkout.wompi.co/l/VPOS_eb77aV" target="_blank" rel="noopener noreferrer" class="hidden text-[11px] text-cyan-300 underline font-semibold text-center pt-1">
+                        ¿No abrió la ventana? Toca aquí para ir directo a Wompi →
+                    </a>
                 </div>
             </div>
 
@@ -5410,9 +5415,11 @@
         window.clearDonateGamertagError = function() {
             const errEl = document.getElementById('donateGamertagError');
             const cErrEl = document.getElementById('donateConsentError');
+            const cBox = document.getElementById('donateConsentBox');
             const inp = document.getElementById('donateGamertagInput');
             if (errEl) errEl.classList.add('hidden');
             if (cErrEl) cErrEl.classList.add('hidden');
+            if (cBox) cBox.classList.remove('border-rose-400', 'ring-2', 'ring-rose-500/40');
             if (inp) {
                 inp.classList.remove('border-rose-400', 'ring-2', 'ring-rose-500/40');
             }
@@ -5422,6 +5429,7 @@
             const inp = document.getElementById('donateGamertagInput');
             const msgInp = document.getElementById('donateMessageInput');
             const consentCb = document.getElementById('donateConsentCheckbox');
+            const cBox = document.getElementById('donateConsentBox');
             const errEl = document.getElementById('donateGamertagError');
             const cErrEl = document.getElementById('donateConsentError');
             const gamertag = (inp?.value || '').replace(/\s+/g, ' ').trim();
@@ -5431,15 +5439,20 @@
                 if (errEl) errEl.classList.remove('hidden');
                 if (inp) {
                     inp.classList.add('border-rose-400', 'ring-2', 'ring-rose-500/40');
+                    inp.scrollIntoView({ behavior: 'smooth', block: 'center' });
                     inp.focus();
                 }
-                showToast('Escribe tu Gamertag o Nombre primero para el Salón de la Fama.', 'error');
+                showToast('Escribe tu Gamertag o Nombre primero para activar tu insignia.', 'error');
                 return null;
             }
             if (!consentCb?.checked) {
                 if (cErrEl) cErrEl.classList.remove('hidden');
+                if (cBox) {
+                    cBox.classList.add('border-rose-400', 'ring-2', 'ring-rose-500/40');
+                    cBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }
                 consentCb?.focus();
-                showToast('Autoriza el tratamiento de datos (casilla inferior) para continuar.', 'error');
+                showToast('Marca primero la casilla de Política de Datos (Ley 1581) para ir a Wompi.', 'error');
                 return null;
             }
             window.clearDonateGamertagError();
@@ -5451,6 +5464,7 @@
             return fetch('/api/hall-of-fame', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
+                keepalive: true,
                 body: JSON.stringify({
                     action: 'register',
                     gamertag,
@@ -5481,12 +5495,24 @@
             if (!payload) return;
 
             window.trackCommercialEvent('vip_wompi_click');
-            // Abrir Wompi de forma síncrona dentro del clic para evitar bloqueos de popup en móvil/iOS
-            window.open(WOMPI_PAYMENT_URL, '_blank', 'noopener,noreferrer');
+            registerHallOfFamePending(payload.gamertag, payload.message, 'wompi', payload.consentAccepted, payload.policyVersion);
 
-            registerHallOfFamePending(payload.gamertag, payload.message, 'wompi', payload.consentAccepted, payload.policyVersion).then(() => {
+            const fbLink = document.getElementById('wompiDirectFallbackLink');
+            if (fbLink) {
+                fbLink.classList.remove('hidden');
+                fbLink.classList.add('block');
+            }
+
+            // Abrir Wompi de forma síncrona sin pasar 'noopener' en features (para detectar si el navegador bloqueó el popup)
+            const opened = window.open(WOMPI_PAYMENT_URL, '_blank');
+            if (opened) {
+                try { opened.opener = null; } catch (e) {}
                 showToast(`¡Gracias ${payload.gamertag}! Wompi abierto y tu Gamertag quedó registrado para el Salón de la Fama.`, 'success');
-            });
+                return;
+            }
+            // Si un WebView (WhatsApp/Discord) o bloqueador impidió nueva pestaña, navegar directo en la misma pestaña
+            showToast(`Abriendo Wompi para ${payload.gamertag}...`, 'success');
+            window.location.assign(WOMPI_PAYMENT_URL);
         };
 
         window.copyDonationKeyWithGamertag = function() {
@@ -6435,7 +6461,7 @@
 
             <div class="relative bg-black aspect-video w-full">
                 <video id="torneoPromoVideo" class="w-full h-full object-contain" playsinline preload="metadata" poster="assets/torneo-promo-poster.jpg?v=20261221" controls controlsList="nodownload">
-                    <source src="assets/torneo-promo.mp4?v=20261221b" type="video/mp4">
+                    <source src="assets/torneo-promo.mp4?v=20261221c" type="video/mp4">
                 </video>
                 <button type="button" id="torneoPromoUnmuteBtn" onclick="window.HaloTorneoPromo?.unmute()"
                     class="hidden absolute bottom-14 left-1/2 -translate-x-1/2 z-20 px-4 py-2 rounded-full bg-[#c9a255] hover:bg-[#dfb868] text-black font-orbitron font-bold text-xs shadow-xl flex items-center gap-2">
