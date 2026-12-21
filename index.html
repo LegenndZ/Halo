@@ -6435,7 +6435,7 @@
 
             <div class="relative bg-black aspect-video w-full">
                 <video id="torneoPromoVideo" class="w-full h-full object-contain" playsinline preload="metadata" poster="assets/torneo-promo-poster.jpg?v=20261221" controls controlsList="nodownload">
-                    <source src="assets/torneo-promo.mp4?v=20261221" type="video/mp4">
+                    <source src="assets/torneo-promo.mp4?v=20261221b" type="video/mp4">
                 </video>
                 <button type="button" id="torneoPromoUnmuteBtn" onclick="window.HaloTorneoPromo?.unmute()"
                     class="hidden absolute bottom-14 left-1/2 -translate-x-1/2 z-20 px-4 py-2 rounded-full bg-[#c9a255] hover:bg-[#dfb868] text-black font-orbitron font-bold text-xs shadow-xl flex items-center gap-2">
@@ -6619,13 +6619,8 @@
             function shareWhatsApp() {
                 const url = 'https://halomatch.vercel.app/?trailer=1';
                 const msg = [
-                    '⚡ *HALO MATCH — Actualización Oficial (VIP · Foto IA · Pass Express)*',
-                    'Ya somos 91 Spartans jugando parejo cada noche. Mira el nuevo tráiler (40s):',
-                    '• ⚡ Spartan VIP ($10k) / 👑 Fundador ($20k): marco dorado 30 días en el Roster + tarjeta WhatsApp',
-                    '• 📸 Foto IA gratis: sube pantallazo del marcador y activa Dúo, Némesis y MVP en 3s',
-                    '• 🔥 Pass Express ($15k): arma tu copa relámpago de hasta 20 jugadores (y suma a la meta de $75k)',
-                    '',
-                    '👉 Entra y mira el tráiler:',
+                    '⚡ *HALO MATCH — Marco dorado VIP + Foto IA + Pass Express ($15k)* 🔥',
+                    'Mira el tráiler de 40s y sube de rango hoy:',
                     url
                 ].join('\n');
                 window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
