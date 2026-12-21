@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-06T21:09:34.418Z",
+  "generatedAt": "2026-12-21T23:41:28.438Z",
   "workspaceRoot": "Mapas",
   "formats": {
     "2v2": [
@@ -385,6 +385,19 @@
         "height": 627
       },
       {
+        "id": "4v4-solitude-koth",
+        "mapName": "Solitude",
+        "mode": "KOTH",
+        "fileName": "Solitude Koth.png",
+        "path": "Mapas/4v4/Solitude Koth.png?v=1794780701923",
+        "desktopPath": "Mapas/4v4/Solitude Koth.png?v=1794780701923",
+        "mobilePath": "Mapas/4v4/Solitude Koth.png?v=1794780701923",
+        "mtimeMs": 1794780701923,
+        "format": "4v4",
+        "width": 2508,
+        "height": 627
+      },
+      {
         "id": "4v4-solitude-slayer",
         "mapName": "Solitude",
         "mode": "SLAYER",
@@ -411,6 +424,19 @@
         "height": 409
       },
       {
+        "id": "4v4-streets-oddball",
+        "mapName": "Streets",
+        "mode": "ODDBALL",
+        "fileName": "Streets Oddball.png",
+        "path": "Mapas/4v4/Streets Oddball.png?v=1794781511657",
+        "desktopPath": "Mapas/4v4/Streets Oddball.png?v=1794781511657",
+        "mobilePath": "Mapas/4v4/Streets Oddball.png?v=1794781511657",
+        "mtimeMs": 1794781511657,
+        "format": "4v4",
+        "width": 2400,
+        "height": 480
+      },
+      {
         "id": "4v4-streets-slayer",
         "mapName": "Streets",
         "mode": "SLAYER",
@@ -419,6 +445,45 @@
         "desktopPath": "Mapas/4v4/Streets Slayer.png?v=1794781520206",
         "mobilePath": "Mapas/4v4/Streets Slayer.png?v=1794781520206",
         "mtimeMs": 1794781520206,
+        "format": "4v4",
+        "width": 2400,
+        "height": 480
+      },
+      {
+        "id": "4v4-vacancy-koth",
+        "mapName": "Vacancy",
+        "mode": "KOTH",
+        "fileName": "Vacancy Koth.png",
+        "path": "Mapas/4v4/Vacancy Koth.png?v=1794781431056",
+        "desktopPath": "Mapas/4v4/Vacancy Koth.png?v=1794781431056",
+        "mobilePath": "Mapas/4v4/Vacancy Koth.png?v=1794781431056",
+        "mtimeMs": 1794781431056,
+        "format": "4v4",
+        "width": 2400,
+        "height": 480
+      },
+      {
+        "id": "4v4-vacancy-oddball",
+        "mapName": "Vacancy",
+        "mode": "ODDBALL",
+        "fileName": "Vacancy Oddball.png",
+        "path": "Mapas/4v4/Vacancy Oddball.png?v=1794781482158",
+        "desktopPath": "Mapas/4v4/Vacancy Oddball.png?v=1794781482158",
+        "mobilePath": "Mapas/4v4/Vacancy Oddball.png?v=1794781482158",
+        "mtimeMs": 1794781482158,
+        "format": "4v4",
+        "width": 2400,
+        "height": 480
+      },
+      {
+        "id": "4v4-vacancy-slayer",
+        "mapName": "Vacancy",
+        "mode": "SLAYER",
+        "fileName": "Vacancy Slayer.png",
+        "path": "Mapas/4v4/Vacancy Slayer.png?v=1794781492378",
+        "desktopPath": "Mapas/4v4/Vacancy Slayer.png?v=1794781492378",
+        "mobilePath": "Mapas/4v4/Vacancy Slayer.png?v=1794781492378",
+        "mtimeMs": 1794781492378,
         "format": "4v4",
         "width": 2400,
         "height": 480
