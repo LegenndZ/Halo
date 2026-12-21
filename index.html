@@ -33,7 +33,7 @@
     <!-- Google Fonts: Orbitron, Rajdhani & Barlow Condensed -->
     <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
     <!-- Estilos Principales Modulares V2 -->
-    <link rel="stylesheet" href="styles.css?v=20261221nitro">
+    <link rel="stylesheet" href="styles.css?v=20261221nitro2">
 </head>
 <body class="min-h-screen flex flex-col selection:bg-cyan-500 selection:text-black">
 
@@ -1517,7 +1517,7 @@
                     <button type="button" id="donateTierBtn-apoyo" onclick="selectDonateTier('apoyo')" class="ek-btn rounded-xl p-2.5 text-left bg-[#041122] border border-slate-700 hover:border-cyan-400/60 transition flex flex-col justify-between gap-1">
                         <span class="text-[10px] font-orbitron font-bold text-slate-300">☕ Apoyo</span>
                         <span class="font-orbitron font-black text-xs sm:text-sm text-white">$5.000</span>
-                        <span class="text-[10px] text-slate-400 leading-tight">Salón de la Fama</span>
+                        <span class="text-[10px] text-slate-400 leading-tight">Skin cian + Salón</span>
                     </button>
                     <button type="button" id="donateTierBtn-vip" onclick="selectDonateTier('vip')" class="ek-btn rounded-xl p-2.5 text-left bg-amber-500/15 border-2 border-amber-400 shadow-[0_0_16px_rgba(251,191,36,0.2)] transition flex flex-col justify-between gap-1">
                         <div class="flex items-center justify-between gap-1">
@@ -3066,36 +3066,56 @@
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                             ${group.map(p => {
                                 const isSel = selectedIds.includes(p.id);
-                                const vipInfo = typeof window.getActiveSpartanVip === 'function' ? window.getActiveSpartanVip(p.name) : null;
-                                const isFundador = vipInfo && vipInfo.tier === 'fundador';
-                                const isVip = Boolean(vipInfo);
-                                const cardClass = isSel
-                                    ? 'bg-cyan-500/25 border-2 border-cyan-300 shadow-[0_0_16px_rgba(0,229,255,0.4)]'
-                                    : isFundador
-                                        ? 'nitro-frame-fundador hover:brightness-110'
-                                        : isVip
-                                            ? 'nitro-frame-vip hover:brightness-110'
-                                            : 'bg-[#051426]/90 border border-cyan-500/25 hover:border-cyan-400/60';
+                                const sponsorInfo = typeof window.getSpartanSponsorTier === 'function' ? window.getSpartanSponsorTier(p.name) : null;
+                                const isFundador = sponsorInfo && sponsorInfo.tier === 'fundador';
+                                const isVip = sponsorInfo && sponsorInfo.tier === 'vip';
+                                const isApoyo = sponsorInfo && sponsorInfo.tier === 'apoyo';
+                                const selRing = isSel ? ' ring-2 ring-cyan-300 shadow-[0_0_20px_rgba(0,229,255,0.45)]' : '';
+                                const cardClass = isFundador
+                                    ? `nitro-frame-fundador hover:brightness-110${selRing}`
+                                    : isVip
+                                        ? `nitro-frame-vip hover:brightness-110${selRing}`
+                                        : isApoyo
+                                            ? `nitro-frame-apoyo hover:brightness-110${selRing}`
+                                            : isSel
+                                                ? 'bg-cyan-500/25 border-2 border-cyan-300 shadow-[0_0_16px_rgba(0,229,255,0.4)]'
+                                                : 'bg-[#051426]/90 border border-cyan-500/25 hover:border-cyan-400/60';
+                                const nameClass = isFundador
+                                    ? 'nitro-name-fundador'
+                                    : isVip
+                                        ? 'nitro-name-vip'
+                                        : isApoyo
+                                            ? 'nitro-name-apoyo'
+                                            : 'text-white';
+                                const ptsPillClass = isFundador
+                                    ? 'bg-[#1a1106] border-amber-400/70 text-amber-200 shadow-[0_0_10px_rgba(251,191,36,0.22)]'
+                                    : isVip
+                                        ? 'bg-[#141108] border-amber-400/55 text-amber-300'
+                                        : isApoyo
+                                            ? 'bg-[#041524] border-sky-400/60 text-sky-200'
+                                            : 'bg-[#020913] border-cyan-500/30 text-cyan-300';
                                 const vipBadgeHtml = isFundador
                                     ? '<span class="px-1.5 py-0.5 rounded bg-amber-400/25 border border-amber-300/80 text-amber-100 font-orbitron font-black text-[9px] whitespace-nowrap shrink-0 shadow-[0_0_10px_rgba(251,191,36,0.35)]">👑 FUNDADOR</span>'
                                     : isVip
                                         ? '<span class="px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/65 text-amber-200 font-orbitron font-bold text-[9px] whitespace-nowrap shrink-0">⚡ VIP</span>'
-                                        : '';
+                                        : isApoyo
+                                            ? '<span class="px-1.5 py-0.5 rounded bg-sky-500/20 border border-sky-400/60 text-sky-200 font-orbitron font-bold text-[9px] whitespace-nowrap shrink-0">☕ APOYO</span>'
+                                            : '';
                                 return `
                                     <div onclick="togglePlayerSelection('${p.id}')" class="cursor-pointer rounded-lg p-3 sm:p-2.5 transition flex items-center justify-between gap-2 select-none active:scale-[0.99] ${cardClass}">
-                                        <div class="flex items-center gap-2.5 min-w-0">
+                                        <div class="relative z-10 flex items-center gap-2.5 min-w-0">
                                             <div class="w-6 h-6 rounded flex items-center justify-center text-xs font-bold shrink-0 ${isSel ? 'bg-cyan-400 text-black' : 'bg-slate-800 text-slate-400 border border-slate-600'}">
                                                 ${isSel ? '<i class="fa-solid fa-check"></i>' : ''}
                                             </div>
                                             <div class="min-w-0">
                                                 <div class="flex items-center gap-1.5 min-w-0">
-                                                    <span class="font-bold text-sm sm:text-base ${isFundador ? 'text-amber-100' : 'text-white'} truncate leading-tight">${p.name}</span>
+                                                    <span class="font-bold text-sm sm:text-base ${nameClass} truncate leading-tight">${p.name}</span>
                                                     ${vipBadgeHtml}
                                                 </div>
                                                 <div class="text-[11px] text-cyan-300/90 font-orbitron font-semibold">${p.pts} PTS • Rango ${calculateRankFromPts(p.pts)}</div>
                                             </div>
                                         </div>
-                                        <div class="flex items-center gap-1.5 shrink-0">
+                                        <div class="relative z-10 flex items-center gap-1.5 shrink-0">
                                             ${isAdminMode ? `
                                                 <button type="button" onclick="event.stopPropagation(); openEditPlayerModal('${p.id}')" class="w-8 h-8 rounded bg-purple-500/25 hover:bg-purple-500/40 border border-purple-400/50 text-purple-200 flex items-center justify-center text-xs" title="Editar Spartan">
                                                     <i class="fa-solid fa-pen"></i>
@@ -3104,7 +3124,7 @@
                                                     <i class="fa-solid fa-trash"></i>
                                                 </button>
                                             ` : `
-                                                <span class="px-2 py-1 rounded bg-[#020913] border border-cyan-500/30 font-orbitron font-bold text-xs text-cyan-300">${p.pts}</span>
+                                                <span class="px-2 py-1 rounded border font-orbitron font-bold text-xs ${ptsPillClass}">${p.pts}</span>
                                             `}
                                         </div>
                                     </div>
@@ -5411,7 +5431,11 @@
             const subEl = document.getElementById('donateLivePreviewSub');
             if (!card) return;
             const inpVal = (document.getElementById('donateGamertagInput')?.value || '').trim();
-            if (tagEl) tagEl.textContent = inpVal || 'Tu Gamertag';
+            if (tagEl) {
+                tagEl.textContent = inpVal || 'Tu Gamertag';
+                tagEl.classList.remove('nitro-name-apoyo', 'nitro-name-vip', 'nitro-name-fundador');
+                tagEl.classList.add(`nitro-name-${_selectedDonateTier || 'vip'}`);
+            }
             card.classList.remove('nitro-frame-apoyo', 'nitro-frame-vip', 'nitro-frame-fundador');
             ring?.classList.remove('nitro-avatar-apoyo', 'nitro-avatar-vip', 'nitro-avatar-fundador');
             if (_selectedDonateTier === 'fundador') {
@@ -5429,7 +5453,7 @@
                     badgeEl.textContent = '☕ APOYO';
                     badgeEl.className = 'px-1.5 py-0.5 rounded bg-cyan-500/20 border border-cyan-400/60 text-cyan-200 font-orbitron font-bold text-[9px] whitespace-nowrap shrink-0';
                 }
-                if (subEl) subEl.textContent = 'Borde cian animado en tu Perfil + Salón de la Fama';
+                if (subEl) subEl.textContent = 'Skin cian animado · Perfil + Roster + Salón de la Fama';
             } else {
                 card.classList.add('nitro-frame-vip');
                 ring?.classList.add('nitro-avatar-vip');
@@ -6804,7 +6828,7 @@
     <!-- ========================================================= -->
     <!-- MÓDULO COMUNIDAD: PASE SPARTAN, LOBBY, TEMPORADA Y CLIPS  -->
     <!-- ========================================================= -->
-    <script src="community-hub.js?v=20261221nitro"></script>
+    <script src="community-hub.js?v=20261221nitro2"></script>
 
     <!-- ========================================================= -->
     <!-- MÓDULO V2: ESCÁNER TELEMETRÍA TRIPLE + FIREBASE CLOUD     -->

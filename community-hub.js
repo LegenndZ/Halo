@@ -2669,6 +2669,8 @@ ${Array.isArray(latest.teamEagle) && latest.teamEagle.length ? `> 🔵 **Equipo 
         const heroTagEl = document.getElementById('profileHeroGamertag');
         if (heroTagEl) {
             heroTagEl.textContent = gamertag || displayName;
+            heroTagEl.classList.remove('nitro-name-apoyo', 'nitro-name-vip', 'nitro-name-fundador');
+            if (sponsorInfo) heroTagEl.classList.add(`nitro-name-${sponsorInfo.tier}`);
         }
 
         const heroEmailEl = document.getElementById('profileHeroEmail');
