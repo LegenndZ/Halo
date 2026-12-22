@@ -138,12 +138,18 @@ header.sticky {
 
 .hud-btn {
     clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px));
-    transition: all 0.2s ease;
+    transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1), filter 160ms ease, background-color 160ms ease, border-color 160ms ease, opacity 160ms ease;
 }
 
-.hud-btn:hover:not(:disabled) {
-    transform: translateY(-1px);
-    filter: brightness(1.15);
+.hud-btn:active:not(:disabled) {
+    transform: scale(0.97);
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .hud-btn:hover:not(:disabled) {
+        transform: translateY(-1px);
+        filter: brightness(1.12);
+    }
 }
 
 /* Scrollbar personalizada */
@@ -1432,4 +1438,225 @@ html, body {
     border-top-color: #f472b6;
     background: linear-gradient(160deg, rgba(24, 15, 10, 0.9) 0%, rgba(16, 10, 26, 0.9) 100%);
     box-shadow: inset 0 0 14px rgba(251, 191, 36, 0.08);
+}
+
+/* ========================================================= */
+/* UI/UX LIMPIO — EMIL KOWALSKI + APPLE DESIGN SYSTEM        */
+/* ========================================================= */
+.hm-header-bar {
+    background: rgba(4, 12, 24, 0.82);
+    backdrop-filter: blur(18px) saturate(160%);
+    -webkit-backdrop-filter: blur(18px) saturate(160%);
+    border-bottom: 1px solid rgba(125, 211, 252, 0.16);
+}
+
+.hm-segmented-wrap {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.hm-segmented-control {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+    padding: 4px;
+    border-radius: 14px;
+    background: rgba(5, 14, 28, 0.84);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid rgba(125, 211, 252, 0.18);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    width: 100%;
+}
+
+@media (min-width: 768px) {
+    .hm-segmented-control {
+        width: auto;
+        min-width: 390px;
+    }
+}
+
+.hm-seg-btn {
+    min-height: 44px;
+    padding: 0 10px;
+    border-radius: 10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    font-family: 'Orbitron', sans-serif;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    color: #94b8d8;
+    background: transparent;
+    border: 1px solid transparent;
+    white-space: nowrap;
+    transition: transform 150ms cubic-bezier(0.23, 1, 0.32, 1), background-color 180ms cubic-bezier(0.23, 1, 0.32, 1), color 160ms ease, border-color 180ms ease;
+}
+
+.hm-seg-btn:active {
+    transform: scale(0.97);
+}
+
+.hm-seg-btn.is-active {
+    color: #f0f9ff;
+    background: linear-gradient(180deg, rgba(14, 116, 144, 0.42) 0%, rgba(6, 78, 110, 0.36) 100%);
+    border-color: rgba(56, 189, 248, 0.45);
+    box-shadow: 0 2px 10px rgba(0, 229, 255, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .hm-seg-btn:not(.is-active):hover {
+        color: #e2f1ff;
+        background: rgba(148, 163, 184, 0.1);
+    }
+}
+
+.hm-ghost-tools {
+    display: none;
+    align-items: center;
+    gap: 6px;
+}
+
+@media (min-width: 768px) {
+    .hm-ghost-tools {
+        display: inline-flex;
+    }
+}
+
+.hm-ghost-link {
+    min-height: 36px;
+    padding: 0 11px;
+    border-radius: 10px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-family: 'Orbitron', sans-serif;
+    font-size: 10.5px;
+    font-weight: 700;
+    color: #a8c7e4;
+    background: rgba(6, 16, 30, 0.56);
+    border: 1px solid rgba(148, 163, 184, 0.16);
+    white-space: nowrap;
+    transition: transform 150ms cubic-bezier(0.23, 1, 0.32, 1), background-color 160ms ease, color 160ms ease, border-color 160ms ease;
+}
+
+.hm-ghost-link:active {
+    transform: scale(0.97);
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .hm-ghost-link:hover {
+        color: #f8fafc;
+        background: rgba(15, 32, 56, 0.85);
+        border-color: rgba(56, 189, 248, 0.36);
+    }
+}
+
+/* Franja táctica unificada: Meta del Mes + Lobby Hoy (ultra-compacta en celular) */
+.hm-status-strip {
+    border-radius: 14px;
+    background: linear-gradient(135deg, rgba(6, 17, 34, 0.90) 0%, rgba(10, 18, 32, 0.92) 68%, rgba(24, 18, 8, 0.90) 100%);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid rgba(251, 191, 36, 0.28);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.32);
+    overflow: hidden;
+}
+
+.hm-status-lobby-row {
+    width: 100%;
+    padding: 7px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    background: rgba(3, 10, 22, 0.55);
+    border-top: 1px solid rgba(125, 211, 252, 0.14);
+    text-align: left;
+    transition: background-color 160ms ease;
+}
+
+.hm-status-lobby-row:active {
+    background: rgba(14, 116, 144, 0.16);
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .hm-status-lobby-row:hover {
+        background: rgba(14, 116, 144, 0.12);
+    }
+}
+
+.hm-vip-header-btn {
+    min-height: 40px;
+    padding: 0 11px;
+    border-radius: 10px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background: linear-gradient(135deg, rgba(251, 191, 36, 0.20) 0%, rgba(245, 158, 11, 0.12) 100%);
+    border: 1px solid rgba(251, 191, 36, 0.45);
+    color: #fde68a;
+    font-family: 'Orbitron', sans-serif;
+    font-size: 11px;
+    font-weight: 800;
+    white-space: nowrap;
+    transition: transform 150ms cubic-bezier(0.23, 1, 0.32, 1), background-color 160ms ease, border-color 160ms ease;
+}
+
+.hm-vip-header-btn:active {
+    transform: scale(0.96);
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .hm-vip-header-btn:hover {
+        background: rgba(251, 191, 36, 0.28);
+        border-color: rgba(253, 224, 71, 0.72);
+    }
+}
+
+.hm-only-desktop-inline {
+    display: none;
+}
+.hm-only-desktop-flex {
+    display: none;
+}
+.hm-only-desktop-block {
+    display: none;
+}
+.hm-only-mobile-inline {
+    display: inline;
+}
+.hm-only-mobile-flex {
+    display: flex;
+}
+@media (min-width: 640px) {
+    .hm-only-desktop-inline {
+        display: inline;
+    }
+    .hm-only-desktop-flex {
+        display: inline-flex;
+    }
+    .hm-only-desktop-block {
+        display: block;
+    }
+    .hm-only-mobile-inline {
+        display: none;
+    }
+    .hm-only-mobile-flex {
+        display: none;
+    }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+    .hm-header-bar,
+    .hm-segmented-control,
+    .hm-status-strip {
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+        background: #061224;
+    }
 }

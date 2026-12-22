@@ -19,48 +19,48 @@
     const FOREGROUND_SNOW_ID = 'haloHolidaySnowForeground';
     const MOBILE_CARD_ID = 'hh25MobileExplodeCard';
 
-    // Geometría normalizada sobre unión de islas (381 x 860) — regla anti-salto visual:
+    // Geometría normalizada sobre unión de islas Hayabusa (464 x 1009) — regla anti-salto visual:
     // nunca se cambia la imagen entera por piezas; siempre son las 4 piezas recortadas.
     const HELMET_PARTS = [
         {
             id: 'crown',
-            label: 'CORAZA MK VII',
-            src: 'assets/holiday-25d/parts/part-1.webp',
+            label: 'CRESTA HAYABUSA',
+            src: 'assets/holiday-25d/parts/hayabusa-1.webp',
             z: 4,
-            leftPct: 3.15,
-            widthPct: 96.85,
-            baseTopPct: 29.0,
-            explodeDeltaPct: -27.0
+            leftPct: 0.0,
+            widthPct: 100.0,
+            baseTopPct: 19.6,
+            explodeDeltaPct: -19.6
         },
         {
             id: 'visor',
             label: 'VISOR DORADO',
-            src: 'assets/holiday-25d/parts/part-2.webp',
-            z: 2,
-            leftPct: 22.83,
-            widthPct: 67.19,
-            baseTopPct: 39.0,
-            explodeDeltaPct: -13.0
+            src: 'assets/holiday-25d/parts/hayabusa-2.webp',
+            z: 3,
+            leftPct: 33.19,
+            widthPct: 61.64,
+            baseTopPct: 40.8,
+            explodeDeltaPct: -6.41
         },
         {
             id: 'chassis',
-            label: 'CHASIS TITANIO',
-            src: 'assets/holiday-25d/parts/part-3.webp',
-            z: 3,
-            leftPct: 0.0,
-            widthPct: 93.44,
-            baseTopPct: 41.5,
-            explodeDeltaPct: 4.5
+            label: 'MANDÍBULA SHINOBI',
+            src: 'assets/holiday-25d/parts/hayabusa-3.webp',
+            z: 2,
+            leftPct: 8.41,
+            widthPct: 87.5,
+            baseTopPct: 45.2,
+            explodeDeltaPct: 4.25
         },
         {
             id: 'collar',
             label: 'MÓDULO UNSC',
-            src: 'assets/holiday-25d/parts/part-4.webp',
+            src: 'assets/holiday-25d/parts/hayabusa-4.webp',
             z: 1,
-            leftPct: 4.2,
-            widthPct: 86.88,
-            baseTopPct: 50.5,
-            explodeDeltaPct: 22.5
+            leftPct: 6.9,
+            widthPct: 81.47,
+            baseTopPct: 60.4,
+            explodeDeltaPct: 17.0
         }
     ];
 
@@ -135,20 +135,21 @@
                 -webkit-mask-image: radial-gradient(ellipse 82% 90% at 52% 48%, rgba(0,0,0,1) 58%, rgba(0,0,0,0) 100%);
                 mask-image: radial-gradient(ellipse 82% 90% at 52% 48%, rgba(0,0,0,1) 58%, rgba(0,0,0,0) 100%);
             }
-            /* Escenario Desktop 2.5D de Despiece del Casco Mark VII (margen izquierdo libre) */
+            /* Escenario Desktop 2.5D de Despiece del Casco Hayabusa (margen izquierdo libre) */
             .hh25-helmet-stage-desktop {
                 position: absolute;
-                left: 8px;
+                left: 12px;
                 top: 53%;
                 transform: translate3d(0, -50%, 0);
-                width: clamp(134px, calc((100vw - 970px) / 2 - 12px), 220px);
-                aspect-ratio: 381 / 860;
-                max-height: 70vh;
+                width: clamp(106px, calc((100vw - 1024px) / 2 - 18px), 218px);
+                aspect-ratio: 464 / 1009;
+                max-height: 68vh;
                 display: none;
                 perspective: 900px;
-                will-change: transform;
+                will-change: transform, opacity;
+                transition: opacity 220ms cubic-bezier(0.23, 1, 0.32, 1);
             }
-            @media (min-width: 1200px) {
+            @media (min-width: 1260px) {
                 .hh25-fg-right,
                 .hh25-helmet-stage-desktop {
                     display: block;
@@ -195,14 +196,20 @@
                 font-family: 'Orbitron', sans-serif;
                 font-size: 8px;
                 font-weight: 700;
-                letter-spacing: 0.11em;
-                color: #bae6fd;
-                background: rgba(5, 16, 32, 0.86);
-                border: 1px solid rgba(125, 211, 252, 0.35);
+                letter-spacing: 0.08em;
+                color: #e0f2fe;
+                background: rgba(3, 10, 22, 0.94);
+                border: 1px solid rgba(125, 211, 252, 0.52);
                 border-radius: 4px;
-                padding: 1px 5px;
+                padding: 1px 6px;
                 opacity: 0;
+                display: none;
                 transition: opacity 220ms cubic-bezier(0.23, 1, 0.32, 1);
+            }
+            @media (min-width: 1400px) {
+                .hh25-part-tag {
+                    display: inline-block;
+                }
             }
             .hh25-part-wrap[data-part-id="visor"] .hh25-part-tag {
                 color: #fde68a;
@@ -215,14 +222,14 @@
                 transform: translateX(-50%);
                 white-space: nowrap;
                 font-family: 'Orbitron', sans-serif;
-                font-size: 8px;
+                font-size: 7.5px;
                 font-weight: 800;
-                letter-spacing: 0.14em;
-                color: rgba(186, 230, 253, 0.88);
+                letter-spacing: 0.08em;
+                color: rgba(186, 230, 253, 0.92);
                 text-transform: uppercase;
-                background: rgba(4, 14, 28, 0.82);
-                border: 1px solid rgba(125, 211, 252, 0.32);
-                padding: 2px 7px;
+                background: rgba(4, 14, 28, 0.86);
+                border: 1px solid rgba(125, 211, 252, 0.34);
+                padding: 2px 6px;
                 border-radius: 999px;
             }
             .hh25-contrast-veil {
@@ -255,29 +262,31 @@
                 pointer-events: none;
             }
 
-            /* Tarjeta compacta 2.5D anti-cruce para Móvil / Tablet (<1200px) */
+            /* Vitrina compacta 2.5D Hayabusa para Móvil / Tablet (<1200px) — ubicada al cierre del Roster (0px robados arriba) */
             #${MOBILE_CARD_ID} {
                 display: grid;
-                grid-template-columns: minmax(0, 1fr) 104px;
+                grid-template-columns: minmax(0, 1fr) 98px;
                 gap: 12px;
                 align-items: center;
                 padding: 12px 14px;
                 border-radius: 14px;
-                background: linear-gradient(135deg, rgba(16, 20, 28, 0.92) 0%, rgba(7, 13, 24, 0.95) 100%);
-                border: 1px solid rgba(125, 211, 252, 0.35);
-                box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+                background: linear-gradient(135deg, rgba(12, 18, 28, 0.88) 0%, rgba(5, 11, 22, 0.94) 100%);
+                backdrop-filter: blur(14px);
+                -webkit-backdrop-filter: blur(14px);
+                border: 1px solid rgba(125, 211, 252, 0.28);
+                box-shadow: 0 10px 28px rgba(0, 0, 0, 0.42);
                 position: relative;
                 overflow: hidden;
             }
-            @media (min-width: 1200px) {
+            @media (min-width: 1260px) {
                 #${MOBILE_CARD_ID} {
                     display: none;
                 }
             }
             .hh25-mob-stage {
                 position: relative;
-                width: 96px;
-                aspect-ratio: 381 / 860;
+                width: 92px;
+                aspect-ratio: 464 / 1009;
                 margin: 0 auto;
             }
             .hh25-mob-progress-track {
@@ -294,8 +303,8 @@
                 will-change: width;
             }
             .hh25-mob-btn {
-                min-height: 32px;
-                padding: 4px 10px;
+                min-height: 42px;
+                padding: 6px 12px;
                 border-radius: 8px;
                 font-family: 'Orbitron', sans-serif;
                 font-size: 10px;
@@ -330,24 +339,26 @@
 
     function buildMobileExplodeCard() {
         if (document.getElementById(MOBILE_CARD_ID)) return null;
+        const mainGrid = document.getElementById('mainGridContainer');
         const rosterCol = document.getElementById('rosterSectionCol');
-        if (!rosterCol || !rosterCol.parentNode) return null;
+        const targetParent = mainGrid || (rosterCol ? rosterCol.parentNode : null);
+        if (!targetParent) return null;
 
         const card = document.createElement('section');
         card.id = MOBILE_CARD_ID;
-        card.setAttribute('aria-label', 'Ambientación invernal Halo Winter Contingency 2.5D');
+        card.setAttribute('aria-label', 'Ambientación invernal Halo Hayabusa 2.5D');
         card.className = 'col-span-full w-full';
         card.innerHTML = `
             <div class="space-y-2 min-w-0">
-                <div class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-400/40 text-[9px] font-orbitron font-bold text-cyan-200 tracking-wider uppercase whitespace-nowrap">
+                <div class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-400/35 text-[9px] font-orbitron font-bold text-cyan-200 tracking-wider uppercase whitespace-nowrap">
                     <span>❄️ WINTER CONTINGENCY · 2.5D</span>
                 </div>
-                <h3 class="font-orbitron font-black text-sm text-white leading-tight">Casco Mark VII en Despiece</h3>
-                <p class="text-[11px] text-slate-300 leading-snug">Baja por el Roster para abrir sus 4 capas en vivo o tócalo para alternar.</p>
+                <h3 class="font-orbitron font-black text-sm text-white leading-tight">Casco Hayabusa en Despiece</h3>
+                <p class="text-[11px] text-slate-300 leading-snug">Sus 4 capas se abren con el scroll o tócalo para armarlo y despiezarlo.</p>
                 <div class="space-y-1 pt-0.5">
                     <div class="flex items-center justify-between text-[9px] font-orbitron text-slate-400">
                         <span id="hh25MobStateLabel">ENSAMBLADO</span>
-                        <span id="hh25MobPctLabel" class="text-amber-300">0%</span>
+                        <span id="hh25MobPctLabel" class="text-amber-300 tabular-nums">0%</span>
                     </div>
                     <div class="hh25-mob-progress-track">
                         <div id="hh25MobProgressFill" class="hh25-mob-progress-fill"></div>
@@ -365,7 +376,8 @@
             </div>
         `;
 
-        rosterCol.parentNode.insertBefore(card, rosterCol);
+        // Ubicación móvil limpia: al cierre del contenedor principal (0px desperdiciados antes del Roster)
+        targetParent.appendChild(card);
         return card;
     }
 
@@ -385,7 +397,7 @@
                 <div class="hh25-helmet-rig" data-hh25-rig="1">
                     ${buildHelmetPartsMarkup(true)}
                 </div>
-                <div class="hh25-stage-hud" id="hh25DesktopStateHud">MK VII • ENSAMBLADO</div>
+                <div class="hh25-stage-hud" id="hh25DesktopStateHud">HAYABUSA · 0%</div>
             </div>
             <img class="hh25-fg-right" data-depth="0.40" src="assets/holiday-25d/layer3-right.webp" alt="" loading="lazy" decoding="async" />
             <canvas id="haloHolidaySnowCanvas"></canvas>
@@ -452,12 +464,43 @@
         const fgCtx = fgSnowCanvas ? fgSnowCanvas.getContext('2d') : null;
 
         let manualMobileOverride = null; // null = auto scroll, 0 = armado, 1 = despiezado
+        let manualOverrideScrollY = 0;
+        let cachedDesktopHeight = 340;
+        let cachedMobileHeight = 200;
+        let cachedMobileScrollExplode = 0;
+        let cachedDesktopScrollExplode = 0;
+
+        function refreshScrollTargets() {
+            cachedDesktopScrollExplode = computeScrollExplodeProgress();
+            if (width < 1260 && mobileCard) {
+                const rect = mobileCard.getBoundingClientRect();
+                const vh = Math.max(1, window.innerHeight);
+                const raw = (vh - rect.top) / (vh * 0.72);
+                const clamped = Math.max(0, Math.min(1, raw));
+                cachedMobileScrollExplode = 1 - Math.pow(1 - clamped, 3);
+            }
+            if (desktopStage && width >= 1260) {
+                const mg = document.getElementById('mainGridContainer');
+                const expandedNarrow = Boolean(mg && mg.classList.contains('max-w-7xl') && width < 1560);
+                desktopStage.style.opacity = expandedNarrow ? '0' : '1';
+            }
+        }
+
         if (mobToggleBtn) {
             mobToggleBtn.addEventListener('click', () => {
+                manualOverrideScrollY = window.scrollY || 0;
                 if (manualMobileOverride === null) {
                     manualMobileOverride = currentExplode > 0.4 ? 0 : 1;
                 } else {
                     manualMobileOverride = manualMobileOverride > 0.5 ? 0 : 1;
+                }
+                if (reduceMotion) {
+                    currentExplode = manualMobileOverride;
+                    applyExplodeToStage(mobileStage, currentExplode, 0, 0, cachedMobileHeight);
+                    const pct = Math.round(currentExplode * 100);
+                    if (mobStateLabel) mobStateLabel.textContent = pct >= 65 ? 'DESPIEZADO' : 'ENSAMBLADO';
+                    if (mobPctLabel) mobPctLabel.textContent = `${pct}%`;
+                    if (mobProgressFill) mobProgressFill.style.width = `${pct}%`;
                 }
             });
         }
@@ -518,11 +561,18 @@
                 if (fgCtx) fgCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
             }
             createFlakes();
+            if (desktopStage && width >= 1260) {
+                cachedDesktopHeight = desktopStage.clientHeight || 340;
+            }
+            if (mobileStage && width < 1260) {
+                cachedMobileHeight = mobileStage.clientHeight || 200;
+            }
+            refreshScrollTargets();
         }
 
-        function applyExplodeToStage(stageEl, explodeVal, tiltX, tiltY) {
+        function applyExplodeToStage(stageEl, explodeVal, tiltX, tiltY, cachedHeight) {
             if (!stageEl) return;
-            const stageHeight = stageEl.clientHeight || 340;
+            const stageHeight = cachedHeight || 340;
             const rig = stageEl.querySelector('[data-hh25-rig]');
             const backlight = stageEl.querySelector('[data-hh25-backlight]');
             const parts = stageEl.querySelectorAll('.hh25-part-wrap');
@@ -546,7 +596,7 @@
 
                 const tag = wrap.querySelector('.hh25-part-tag');
                 if (tag) {
-                    tag.style.opacity = explodeVal > 0.35 ? String(Math.min(0.95, (explodeVal - 0.35) / 0.35).toFixed(2)) : '0';
+                    tag.style.opacity = explodeVal > 0.50 ? String(Math.min(0.96, (explodeVal - 0.50) / 0.30).toFixed(2)) : '0';
                 }
             });
         }
@@ -554,9 +604,10 @@
         resizeCanvas();
         window.addEventListener('resize', resizeCanvas, { passive: true });
         window.addEventListener('scroll', () => {
-            if (manualMobileOverride !== null && window.scrollY > 40) {
+            if (manualMobileOverride !== null && Math.abs((window.scrollY || 0) - manualOverrideScrollY) > 140) {
                 manualMobileOverride = null;
             }
+            refreshScrollTargets();
         }, { passive: true });
 
         if (!reduceMotion && finePointer) {
@@ -567,8 +618,8 @@
         }
 
         if (reduceMotion) {
-            applyExplodeToStage(desktopStage, 0.35, 0, 0);
-            applyExplodeToStage(mobileStage, 0.35, 0, 0);
+            applyExplodeToStage(desktopStage, 0.35, 0, 0, cachedDesktopHeight);
+            applyExplodeToStage(mobileStage, 0.35, 0, 0, cachedMobileHeight);
             return;
         }
 
@@ -593,10 +644,9 @@
             currentX += (targetX - currentX) * 0.05;
             currentY += (targetY - currentY) * 0.05;
 
-            const scrollTargetExplode = computeScrollExplodeProgress();
-            const targetExplode = (width < 1200 && manualMobileOverride !== null)
-                ? manualMobileOverride
-                : scrollTargetExplode;
+            const targetExplode = (width < 1260)
+                ? (manualMobileOverride !== null ? manualMobileOverride : cachedMobileScrollExplode)
+                : cachedDesktopScrollExplode;
             currentExplode += (targetExplode - currentExplode) * 0.12;
 
             // 1. Paralaje de planos ambientales (Anillo + Forerunner + Baliza derecha)
@@ -608,21 +658,23 @@
                 el.style.transform = `translate3d(${tx}px, ${ty}px, 0)`;
             }
 
-            // 2. Despiece 2.5D en vivo del Casco Mark VII (Desktop y Móvil)
-            applyExplodeToStage(desktopStage, currentExplode, currentX, currentY);
-            applyExplodeToStage(mobileStage, currentExplode, 0, 0);
-
+            // 2. Despiece 2.5D en vivo del Casco Hayabusa (solo escenario activo)
             const pct = Math.round(currentExplode * 100);
-            if (desktopHud) {
-                desktopHud.textContent = pct >= 65
-                    ? 'MK VII • DESPIEZADO'
-                    : (pct >= 18 ? `MK VII • DESPIECE ${pct}%` : 'MK VII • ENSAMBLADO');
+            if (width >= 1260) {
+                applyExplodeToStage(desktopStage, currentExplode, currentX, currentY, cachedDesktopHeight);
+                if (desktopHud) {
+                    desktopHud.textContent = pct >= 65
+                        ? 'HAYABUSA · ABIERTO'
+                        : (pct >= 18 ? `HAYABUSA · ${pct}%` : 'HAYABUSA · 2.5D');
+                }
+            } else {
+                applyExplodeToStage(mobileStage, currentExplode, 0, 0, cachedMobileHeight);
+                if (mobStateLabel) {
+                    mobStateLabel.textContent = pct >= 65 ? 'DESPIEZADO' : (pct >= 18 ? 'ABRIENDO CAPAS' : 'ENSAMBLADO');
+                }
+                if (mobPctLabel) mobPctLabel.textContent = `${pct}%`;
+                if (mobProgressFill) mobProgressFill.style.width = `${pct}%`;
             }
-            if (mobStateLabel) {
-                mobStateLabel.textContent = pct >= 65 ? 'DESPIEZADO' : (pct >= 18 ? 'ABRIENDO CAPAS' : 'ENSAMBLADO');
-            }
-            if (mobPctLabel) mobPctLabel.textContent = `${pct}%`;
-            if (mobProgressFill) mobProgressFill.style.width = `${pct}%`;
 
             // 3. Nieve polar en 2 planos reales (fondo detrás del Roster + primer plano delante del Roster)
             if (ctx) {

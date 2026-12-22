@@ -1042,6 +1042,21 @@ function updateMuteButtonsUI() {
         headerBtn.classList.toggle('border-rose-400/60', haloAudioMuted);
         headerBtn.classList.toggle('border-cyan-500/40', !haloAudioMuted);
     }
+
+    const sidebarBtn = document.getElementById('sidebarMuteAudioBtn');
+    const sidebarTitle = document.getElementById('sidebarMuteAudioTitle');
+    if (sidebarBtn) {
+        const icon = sidebarBtn.querySelector('i');
+        if (icon) {
+            icon.className = haloAudioMuted
+                ? 'fa-solid fa-volume-xmark text-rose-400'
+                : 'fa-solid fa-volume-high text-cyan-300';
+        }
+        sidebarBtn.setAttribute('aria-pressed', haloAudioMuted ? 'true' : 'false');
+    }
+    if (sidebarTitle) {
+        sidebarTitle.textContent = haloAudioMuted ? 'Sonido HUD: Silenciado' : 'Sonido HUD: Activo';
+    }
 }
 
 function clearYtVolumeTimers() {

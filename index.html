@@ -14,6 +14,7 @@
     <meta name="description" content="Arma partidas personalizadas 4v4, 3v3 y 2v2 totalmente parejas en Halo Infinite, organiza torneos HCS con Bracket en vivo en Discord con Parcero Bot y obtén tu análisis gratis con Coach IA.">
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://halomatch.vercel.app/">
+    <link rel="canonical" href="https://halomatch.vercel.app/">
     <meta property="og:title" content="Halo Match — Balanceador, Torneos HCS y Coach IA">
     <meta property="og:description" content="Equilibra escuadras al instante, lanza torneos con Bracket en vivo en Discord y mejora tu K/D gratis con Coach IA.">
     <meta property="og:image" content="https://halomatch.vercel.app/assets/og-halomatch-v2.jpg">
@@ -33,7 +34,7 @@
     <!-- Google Fonts: Orbitron, Rajdhani & Barlow Condensed -->
     <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
     <!-- Estilos Principales Modulares V2 -->
-    <link rel="stylesheet" href="styles.css?v=20261221nitro2">
+    <link rel="stylesheet" href="styles.css?v=20261222ux2">
 </head>
 <body class="min-h-screen flex flex-col selection:bg-cyan-500 selection:text-black">
 
@@ -131,62 +132,48 @@
     </div>
 
     <!-- ========================================================= -->
-    <!-- BARRA DE NAVEGACIÓN SUPERIOR (HEADER)                     -->
+    <!-- BARRA DE NAVEGACIÓN SUPERIOR LIMPIA (1 FILA EN MÓVIL)     -->
     <!-- ========================================================= -->
-    <header class="sticky top-0 z-30 backdrop-blur-md border-b border-cyan-500/30 px-3 sm:px-6 py-2.5">
-        <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
-            <!-- Izquierda: Botón Menú Hamburguesa + Título -->
-            <div class="order-1 flex-1 min-w-0 sm:flex-initial flex items-center gap-2">
-                <button type="button" onclick="toggleSidebar(true)" class="w-9 h-9 rounded-lg bg-[#05162b] hover:bg-cyan-500/20 border border-cyan-400/50 text-cyan-300 flex items-center justify-center transition shadow-[0_0_12px_rgba(0,229,255,0.2)] shrink-0" title="Menú Táctico">
-                    <i class="fa-solid fa-bars text-base"></i>
+    <header class="sticky top-0 z-30 hm-header-bar px-3 sm:px-6 py-2">
+        <div class="max-w-5xl mx-auto flex items-center justify-between gap-2">
+            <!-- Izquierda: Menú Táctico + Marca -->
+            <div class="flex items-center gap-2 min-w-0">
+                <button type="button" onclick="toggleSidebar(true)" class="ek-btn w-10 h-10 rounded-xl bg-[#07182f]/90 hover:bg-cyan-500/20 border border-cyan-400/35 text-cyan-200 flex items-center justify-center shrink-0" title="Menú Táctico" aria-label="Abrir Menú Táctico">
+                    <i class="fa-solid fa-bars text-sm"></i>
                 </button>
                 <div class="min-w-0">
                     <div class="flex items-center gap-1.5 min-w-0">
-                        <span class="font-orbitron font-black text-xs sm:text-lg tracking-wider text-white truncate">MANSALVAS <span class="text-cyan-400">TAC-BALANCER</span></span>
-                        <button id="adminActivePill" type="button" onclick="handleAdminButtonClick()" class="hidden px-2 py-0.5 rounded bg-purple-500/25 hover:bg-purple-500/40 border border-purple-400 text-purple-200 font-orbitron text-[9px] font-bold shrink-0 cursor-pointer transition" title="Abrir Centro de Mando Admin">ADMIN</button>
+                        <span class="font-orbitron font-black text-[13px] sm:text-base tracking-tight text-white truncate">HALO <span class="text-cyan-400">MATCH</span></span>
+                        <button id="adminActivePill" type="button" onclick="handleAdminButtonClick()" class="hidden px-2 py-0.5 rounded-md bg-purple-500/25 hover:bg-purple-500/40 border border-purple-400 text-purple-200 font-orbitron text-[9px] font-bold shrink-0 cursor-pointer" title="Abrir Centro de Mando Admin">ADMIN</button>
                     </div>
-                    <span id="currentMapLabel" class="text-[10px] sm:text-[11px] font-orbitron text-cyan-300/90 block truncate">
+                    <span id="currentMapLabel" class="hm-only-desktop-block text-[10px] font-orbitron text-cyan-300/75 truncate">
                         CALLES (Streets • Lluvia Nocturna Neón)
                     </span>
                 </div>
             </div>
 
-            <!-- Botón único Instalar PWA -->
-            <button id="headerPwaInstallBtn" type="button" onclick="installHaloMatchPwa()" class="order-2 sm:order-3 px-2.5 sm:px-3 py-1.5 rounded bg-cyan-500/15 hover:bg-cyan-500/30 border border-cyan-400/75 text-cyan-100 text-[11px] font-orbitron font-bold flex items-center gap-1.5 transition shadow-[0_0_12px_rgba(0,229,255,0.22)] shrink-0" title="Instalar Halo Match como App">
-                <img src="icons/icon-192.png" alt="" class="w-4 h-4 rounded-sm border border-cyan-300/60 shrink-0" />
-                <i class="fa-solid fa-download text-cyan-300 text-[10px]"></i>
-                <span>Instalar</span>
-            </button>
-
-            <!-- Pase Spartan / Entrar con Google o Discord (100% Opcional) -->
-            <div id="spartanPassHeaderSlot" class="order-2 sm:order-4 flex items-center gap-1.5 shrink-0 max-w-full">
-                <button id="spartanGoogleSignInBtn" type="button" onclick="window.triggerGoogleSignIn && window.triggerGoogleSignIn()" class="ek-btn ch-spartan-pass-pill text-[11px] font-orbitron font-bold text-cyan-100 hover:border-cyan-300 hover:bg-cyan-500/20 transition" title="Iniciar sesión opcional con Google o Discord para tu Pase Spartan">
-                    <i class="fa-brands fa-google text-cyan-300 text-[11px]"></i>
-                    <i class="fa-brands fa-discord text-indigo-300 text-[11px]"></i>
-                    <span>Entrar</span>
+            <!-- Derecha: Acciones esenciales sin duplicados -->
+            <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                <button id="headerTribunalBtn" type="button" onclick="openTribunalModal()" class="hidden ek-btn min-h-[36px] px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/60 text-amber-200 font-orbitron font-bold text-[10px] items-center gap-1">
+                    <i class="fa-solid fa-gavel"></i>
+                    <span class="hidden sm:inline">Tribunal</span>
                 </button>
-            </div>
 
-            <!-- Derecha: Acciones Rápidas -->
-            <div class="order-3 w-full sm:w-auto sm:order-2 sm:ml-auto flex items-center justify-end gap-1.5 sm:gap-2">
-                <div class="flex items-center gap-1.5 sm:gap-2">
-                    <button type="button" data-requires-google="true" onclick="openCoachIAModal()" class="hidden hud-btn px-2.5 sm:px-3 py-1.5 bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/60 text-emerald-200 font-orbitron font-bold text-[11px] flex items-center gap-1.5">
-                        <i class="fa-solid fa-brain text-emerald-300"></i>
-                        <span class="hidden sm:inline">Coach IA</span>
-                    </button>
+                <button id="headerDonateBtn" type="button" onclick="openDonateModal('vip')" class="hm-vip-header-btn" title="Activar Skin Spartan VIP">
+                    <i class="fa-solid fa-bolt text-amber-400 text-[10px]"></i>
+                    <span>VIP</span>
+                </button>
 
-                    <button id="headerTribunalBtn" type="button" onclick="openTribunalModal()" class="hidden hud-btn px-2.5 py-1.5 bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/60 text-amber-200 font-orbitron font-bold text-[11px] items-center gap-1">
-                        <i class="fa-solid fa-gavel"></i>
-                        <span class="hidden sm:inline">Tribunal</span>
-                    </button>
+                <button id="headerMuteAudioBtn" type="button" onclick="toggleHaloAudioMute()" class="hm-only-desktop-flex ek-btn w-9 h-9 rounded-xl bg-[#07182f]/80 hover:bg-cyan-500/15 border border-cyan-500/25 text-cyan-300 text-xs items-center justify-center" title="Silenciar Audio" aria-label="Silenciar Audio">
+                    <i class="fa-solid fa-volume-high text-cyan-300"></i>
+                </button>
 
-                    <button id="headerDonateBtn" type="button" onclick="openDonateModal()" class="px-2.5 py-1.5 rounded bg-[#05162b] hover:bg-amber-500/15 border border-amber-400/40 hover:border-amber-300/70 text-amber-200/90 hover:text-amber-100 text-xs font-orbitron font-bold flex items-center gap-1.5 transition" title="Apoyar este proyecto comunitario">
-                        <i class="fa-solid fa-heart text-amber-400/90"></i>
-                        <span class="hidden sm:inline">Apoyar</span>
-                    </button>
-
-                    <button id="headerMuteAudioBtn" type="button" onclick="toggleHaloAudioMute()" class="px-2.5 py-1.5 rounded bg-[#05162b] hover:bg-cyan-500/20 border border-cyan-500/40 text-cyan-300 text-xs font-orbitron font-bold transition" title="Silenciar Audio" aria-label="Silenciar Audio">
-                        <i class="fa-solid fa-volume-high text-cyan-300"></i>
+                <!-- Pase Spartan / Entrar con Google o Discord (100% Opcional) -->
+                <div id="spartanPassHeaderSlot" class="flex items-center gap-1.5 shrink-0 max-w-full">
+                    <button id="spartanGoogleSignInBtn" type="button" onclick="window.triggerGoogleSignIn && window.triggerGoogleSignIn()" class="ek-btn ch-spartan-pass-pill text-[11px] font-orbitron font-bold text-cyan-100 hover:border-cyan-300 hover:bg-cyan-500/20" title="Iniciar sesión opcional con Google o Discord para tu Pase Spartan">
+                        <i class="fa-brands fa-google text-cyan-300 text-[11px]"></i>
+                        <i class="fa-brands fa-discord text-indigo-300 text-[11px]"></i>
+                        <span>Entrar</span>
                     </button>
                 </div>
             </div>
@@ -334,6 +321,22 @@
             <div>
                 <div class="ch-sidebar-group-title">SISTEMA</div>
                 <div class="space-y-1.5">
+                    <button id="headerPwaInstallBtn" type="button" onclick="toggleSidebar(false); installHaloMatchPwa();" class="ch-sidebar-item bg-cyan-500/12 hover:bg-cyan-500/22 border border-cyan-400/40">
+                        <span class="w-7 h-7 rounded-md bg-cyan-500/20 text-cyan-300 flex items-center justify-center shrink-0 text-xs"><i class="fa-solid fa-download"></i></span>
+                        <div class="min-w-0">
+                            <div class="font-orbitron font-bold text-[11px] text-white truncate">Instalar App (PWA)</div>
+                            <div class="text-[10px] text-cyan-300/90 truncate">Acceso directo en tu celular</div>
+                        </div>
+                    </button>
+
+                    <button id="sidebarMuteAudioBtn" type="button" onclick="toggleHaloAudioMute();" class="hm-only-mobile-flex ch-sidebar-item bg-[#05162b] hover:bg-cyan-500/15 border border-cyan-500/25">
+                        <span class="w-7 h-7 rounded-md bg-cyan-500/15 text-cyan-300 flex items-center justify-center shrink-0 text-xs"><i class="fa-solid fa-volume-high"></i></span>
+                        <div class="min-w-0">
+                            <div id="sidebarMuteAudioTitle" class="font-orbitron font-bold text-[11px] text-white truncate">Sonido HUD: Activo</div>
+                            <div class="text-[10px] text-slate-400 truncate">Toca para silenciar o activar</div>
+                        </div>
+                    </button>
+
                     <button type="button" onclick="toggleSidebar(false); openHowItWorksModal();" class="ch-sidebar-item bg-[#05162b] hover:bg-cyan-500/15 border border-cyan-500/25">
                         <span class="w-7 h-7 rounded-md bg-cyan-500/15 text-cyan-300 flex items-center justify-center shrink-0 text-xs"><i class="fa-solid fa-circle-info"></i></span>
                         <div class="min-w-0">
@@ -353,8 +356,8 @@
                     <button type="button" onclick="toggleSidebar(false); if(window.verifyCloudIntegrityManual) window.verifyCloudIntegrityManual();" class="ch-sidebar-item bg-[#05162b] hover:bg-cyan-500/15 border border-cyan-500/25">
                         <span class="w-7 h-7 rounded-md bg-cyan-500/15 text-cyan-300 flex items-center justify-center shrink-0 text-xs"><i class="fa-solid fa-cloud-arrow-down"></i></span>
                         <div class="min-w-0">
-                            <div class="font-orbitron font-bold text-[11px] text-white truncate">Verificar Firebase</div>
-                            <div id="sidebarCloudCount" class="text-[10px] text-cyan-300/90 truncate">Sincronizado con halomatch-d9240</div>
+                            <div class="font-orbitron font-bold text-[11px] text-white truncate">Sincronizar Roster</div>
+                            <div id="sidebarCloudCount" class="text-[10px] text-cyan-300/90 truncate">Roster conectado en la nube</div>
                         </div>
                     </button>
                 </div>
@@ -370,102 +373,109 @@
     <!-- ========================================================= -->
     <!-- CONTENIDO PRINCIPAL: ROSTER OFICIAL + SIMULADOR ESCUADRAS -->
     <!-- ========================================================= -->
-    <main id="mainGridContainer" class="relative z-10 flex-1 max-w-5xl w-full mx-auto px-2.5 sm:px-6 py-4 sm:py-5 grid grid-cols-1 gap-4 sm:gap-6 pb-24 lg:pb-8 transition-all duration-300">
+    <main id="mainGridContainer" class="relative z-10 flex-1 max-w-5xl w-full mx-auto px-2.5 sm:px-6 py-3 sm:py-4 grid grid-cols-1 gap-3 sm:gap-4 pb-24 lg:pb-8">
 
-        <!-- BARRA DE ACCESOS RÁPIDOS MOBILE-FIRST (DESCUBRIMIENTO INMEDIATO) -->
-        <nav id="mobileQuickActionBar" aria-label="Accesos rápidos de Halo Match" class="col-span-full w-full overflow-x-auto no-scrollbar pb-0.5" style="touch-action: pan-x;">
-            <div class="flex items-center gap-2 min-w-max">
-                <button type="button" data-requires-google="true" onclick="window.openCommunityHubModal && window.openCommunityHubModal('season')" class="hidden ek-btn min-h-[40px] px-3.5 py-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/65 text-cyan-100 font-orbitron font-bold text-xs flex items-center gap-2 shrink-0">
-                    <i class="fa-solid fa-trophy text-cyan-300"></i>
-                    <span>Comunidad &amp; MVP</span>
+        <!-- BARRA SEGMENTADA LIMPIA (3 VISTAS PRINCIPALES + ACCESOS SECUNDARIOS DISCRETOS) -->
+        <nav id="mobileQuickActionBar" aria-label="Navegación principal de Halo Match" class="col-span-full w-full hm-segmented-wrap">
+            <div class="hm-segmented-control" role="tablist">
+                <button type="button" role="tab" aria-selected="true" onclick="document.getElementById('rosterSectionCol')?.scrollIntoView({ behavior: 'smooth', block: 'start' })" class="hm-seg-btn is-active">
+                    <i class="fa-solid fa-scale-balanced text-cyan-300 text-[11px]"></i>
+                    <span>Partida</span>
                 </button>
-                <button type="button" data-requires-google="true" onclick="openTournamentModule('create')" class="hidden ek-btn min-h-[40px] px-3.5 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/60 text-amber-200 font-orbitron font-bold text-xs flex items-center gap-2 shrink-0">
-                    <span>🏆</span>
-                    <span>Torneo HCS</span>
+                <button type="button" role="tab" data-requires-google="true" onclick="openTournamentModule('create')" class="hidden hm-seg-btn">
+                    <i class="fa-solid fa-trophy text-amber-300 text-[11px]"></i>
+                    <span>Torneos</span>
                 </button>
-                <button type="button" data-requires-google="true" onclick="openTribunalModal()" class="hidden ek-btn min-h-[40px] px-3.5 py-2 rounded-xl bg-amber-400/15 hover:bg-amber-400/25 border border-amber-300/60 text-amber-100 font-orbitron font-bold text-xs flex items-center gap-2 shrink-0">
-                    <i class="fa-solid fa-gavel text-amber-300"></i>
-                    <span>Tribunal</span>
+                <button type="button" role="tab" data-requires-google="true" onclick="window.openCommunityHubModal && window.openCommunityHubModal('season')" class="hidden hm-seg-btn">
+                    <i class="fa-solid fa-users text-cyan-300 text-[11px]"></i>
+                    <span>Comunidad</span>
                 </button>
-                <button type="button" data-requires-google="true" onclick="openCoachIAModal()" class="hidden ek-btn min-h-[40px] px-3.5 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/60 text-emerald-200 font-orbitron font-bold text-xs flex items-center gap-2 shrink-0">
+                <button type="button" role="tab" data-guest-only="true" onclick="openCalloutsModal()" class="hm-seg-btn">
+                    <i class="fa-solid fa-map-location-dot text-sky-300 text-[11px]"></i>
+                    <span>Callouts</span>
+                </button>
+                <button type="button" role="tab" data-guest-only="true" onclick="openHallOfFameModal()" class="hm-seg-btn">
+                    <i class="fa-solid fa-crown text-amber-300 text-[11px]"></i>
+                    <span>Salón Fama</span>
+                </button>
+            </div>
+
+            <div class="hm-ghost-tools">
+                <button type="button" data-requires-google="true" onclick="openCoachIAModal()" class="hidden hm-ghost-link">
                     <i class="fa-solid fa-brain text-emerald-300"></i>
-                    <span>Coach IA Gratis</span>
+                    <span>Coach IA</span>
                 </button>
-                <button type="button" onclick="openCalloutsModal()" class="ek-btn min-h-[40px] px-3.5 py-2 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/60 text-sky-200 font-orbitron font-bold text-xs flex items-center gap-2 shrink-0">
+                <button type="button" data-requires-google="true" onclick="openCalloutsModal()" class="hidden hm-ghost-link">
                     <i class="fa-solid fa-map-location-dot text-sky-300"></i>
                     <span>Callouts</span>
                 </button>
-                <button type="button" onclick="openHallOfFameModal()" class="ek-btn min-h-[40px] px-3.5 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/65 text-amber-200 font-orbitron font-bold text-xs flex items-center gap-2 shrink-0">
-                    <i class="fa-solid fa-crown text-amber-300"></i>
-                    <span>Salón de la Fama</span>
-                </button>
-                <button type="button" onclick="openHowItWorksModal('pase')" class="ek-btn min-h-[40px] px-3.5 py-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/60 text-cyan-100 font-orbitron font-bold text-xs flex items-center gap-2 shrink-0">
+                <button type="button" onclick="openHowItWorksModal('pase')" class="hm-ghost-link">
                     <i class="fa-solid fa-circle-play text-cyan-300"></i>
-                    <span>¿Cómo Funciona?</span>
+                    <span>Guía</span>
                 </button>
-                <a href="https://discord.gg/3K4PCc3YU" target="_blank" rel="noopener noreferrer" class="ek-btn min-h-[40px] px-3.5 py-2 rounded-xl bg-[#5865F2]/25 hover:bg-[#5865F2]/40 border border-[#5865F2]/75 text-indigo-100 font-orbitron font-bold text-xs flex items-center gap-2 shrink-0">
-                    <i class="fa-brands fa-discord text-sm"></i>
-                    <span>Discord + Parcero</span>
+                <a href="https://discord.gg/3K4PCc3YU" target="_blank" rel="noopener noreferrer" class="hm-ghost-link">
+                    <i class="fa-brands fa-discord text-indigo-300"></i>
+                    <span>Discord</span>
                 </a>
             </div>
         </nav>
 
-        <!-- ========================================================= -->
-        <!-- SEÑAL ULTRA-COMPACTA: ¿QUIÉN JUEGA HOY? (SOLO CON GOOGLE) -->
-        <!-- ========================================================= -->
-        <button id="tonightLobbyCompactSignal" type="button" data-requires-google="true" onclick="window.openTonightLobbyModal && window.openTonightLobbyModal()" class="hidden col-span-full w-full -mt-1.5 ek-btn ch-lobby-signal text-left">
-            <span class="flex items-center gap-2 min-w-0">
-                <span id="tonightLobbyCompactDot" class="w-2 h-2 rounded-full bg-slate-500 shrink-0"></span>
-                <span id="tonightLobbyCompactText" class="font-orbitron font-bold text-[11px] sm:text-xs truncate">4v4 HOY • 0/8 confirmados</span>
-            </span>
-            <span id="tonightLobbyCompactCta" class="text-[10px] sm:text-[11px] font-orbitron font-bold text-cyan-300 shrink-0 flex items-center gap-1">
-                <span>Ver / Apuntarme</span>
-                <i class="fa-solid fa-chevron-right text-[9px]"></i>
-            </span>
-        </button>
-        <!-- BARRA COMPACTA DE META MENSUAL & ESTATUS SPARTAN VIP -->
-        <div id="monthlySupportGoalBar" class="col-span-full w-full -mt-1 rounded-xl bg-gradient-to-r from-[#061326]/95 via-[#09182d]/95 to-[#171206]/95 border border-amber-400/40 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5 shadow-[0_6px_22px_rgba(0,0,0,0.35)]">
-            <div class="flex-1 min-w-[220px] space-y-1.5">
-                <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                    <span class="font-orbitron font-bold text-amber-200 flex items-center gap-1.5">
-                        <i class="fa-solid fa-crown text-amber-400 text-xs"></i>
-                        <span id="monthlyGoalTitle">Meta del Mes (VIP + Torneos)</span>
-                    </span>
-                    <span class="font-orbitron font-bold text-[10px] sm:text-[11px] text-cyan-200">
-                        <span id="monthlyGoalAmounts">$0 / $75.000 COP</span>
-                        <span class="text-slate-400 font-normal ml-1">· <span id="monthlyGoalSupporters">0 Spartans</span></span>
-                    </span>
+        <!-- FRANJA TÁCTICA UNIFICADA: META MENSUAL + LOBBY HOY (ULTRA-COMPACTA) -->
+        <div id="monthlySupportGoalBar" class="col-span-full w-full hm-status-strip">
+            <div class="px-3 py-2 flex items-center justify-between gap-2.5">
+                <div class="flex-1 min-w-0 space-y-1">
+                    <div class="flex items-center justify-between gap-1.5 text-[10px] sm:text-[11px]">
+                        <span class="font-orbitron font-bold text-amber-200 flex items-center gap-1 min-w-0">
+                            <i class="fa-solid fa-crown text-amber-400 text-[10px] shrink-0"></i>
+                            <span class="hm-only-mobile-inline whitespace-nowrap">Meta Mes</span>
+                            <span id="monthlyGoalTitle" class="hm-only-desktop-inline truncate">Meta del Mes</span>
+                        </span>
+                        <span class="font-orbitron font-bold text-[10px] sm:text-[11px] text-cyan-200 shrink-0 tabular-nums whitespace-nowrap">
+                            <span id="monthlyGoalAmounts">$0 / $75.000</span>
+                            <span class="hm-only-desktop-inline text-slate-400 font-normal ml-1">· <span id="monthlyGoalSupporters">0 Spartans</span></span>
+                        </span>
+                    </div>
+                    <div class="h-1.5 w-full rounded-full bg-slate-800/90 overflow-hidden">
+                        <div id="monthlyGoalBarFill" class="h-full rounded-full bg-gradient-to-r from-cyan-400 via-amber-300 to-amber-500 transition-[width] duration-500" style="width: 0%;"></div>
+                    </div>
                 </div>
-                <div class="h-1.5 w-full rounded-full bg-slate-800/90 overflow-hidden">
-                    <div id="monthlyGoalBarFill" class="h-full rounded-full bg-gradient-to-r from-cyan-400 via-amber-300 to-amber-500 transition-[width] duration-500" style="width: 0%;"></div>
-                </div>
+                <button type="button" onclick="openDonateModal('vip')" class="ek-btn min-h-[40px] px-3 py-1.5 rounded-lg bg-gradient-to-r from-amber-400 to-yellow-300 hover:from-amber-300 hover:to-yellow-200 text-black font-orbitron font-black text-[10px] sm:text-[11px] flex items-center gap-1.5 shrink-0 shadow-[0_0_12px_rgba(251,191,36,0.25)] whitespace-nowrap">
+                    <i class="fa-solid fa-bolt text-[10px]"></i>
+                    <span class="hm-only-mobile-inline">Apoyar</span>
+                    <span class="hm-only-desktop-inline">Ser Spartan VIP</span>
+                </button>
             </div>
-            <button type="button" onclick="openDonateModal('vip')" class="ek-btn min-h-[38px] px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-amber-400 to-yellow-300 hover:from-amber-300 hover:to-yellow-200 text-black font-orbitron font-black text-[11px] flex items-center gap-1.5 shrink-0 shadow-[0_0_14px_rgba(251,191,36,0.28)]">
-                <i class="fa-solid fa-bolt"></i>
-                <span>Ser Spartan VIP</span>
+            <button id="tonightLobbyCompactSignal" type="button" data-requires-google="true" onclick="window.openTonightLobbyModal && window.openTonightLobbyModal()" class="hidden hm-status-lobby-row">
+                <span class="flex items-center gap-2 min-w-0">
+                    <span id="tonightLobbyCompactDot" class="w-2 h-2 rounded-full bg-slate-500 shrink-0"></span>
+                    <span id="tonightLobbyCompactText" class="font-orbitron font-bold text-[10px] sm:text-[11px] truncate">4v4 hoy (8:30 PM) · 0/8</span>
+                </span>
+                <span id="tonightLobbyCompactCta" class="text-[10px] font-orbitron font-bold text-cyan-300 shrink-0 flex items-center gap-1 whitespace-nowrap">
+                    <span>Apuntarme</span>
+                    <i class="fa-solid fa-chevron-right text-[9px]"></i>
+                </span>
             </button>
         </div>
 
         <!-- COLUMNA 1: ROSTER OFICIAL MANSALVAS -->
-        <section id="rosterSectionCol" class="w-full flex flex-col gap-4">
-            <div class="hud-panel p-3.5 sm:p-5 space-y-4">
+        <section id="rosterSectionCol" class="w-full flex flex-col gap-3">
+            <div class="hud-panel p-3 sm:p-5 space-y-3 sm:space-y-4">
                 <!-- Encabezado del Roster y Botón Reclutar Spartan -->
-                <div class="flex flex-wrap items-center justify-between gap-3 border-b border-cyan-500/30 pb-3">
-                    <div>
+                <div class="flex flex-wrap items-center justify-between gap-2.5 border-b border-cyan-500/25 pb-2.5 sm:pb-3">
+                    <div class="min-w-0">
                         <div class="flex items-center gap-2">
-                            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-                            <span class="text-[10px] font-orbitron text-cyan-300 tracking-widest uppercase">BASE DE DATOS EN TIEMPO REAL</span>
+                            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
+                            <h2 class="font-orbitron font-black text-base sm:text-xl text-white truncate">ROSTER OFICIAL MANSALVAS</h2>
                         </div>
-                        <h2 class="font-orbitron font-black text-lg sm:text-xl text-white">ROSTER OFICIAL MANSALVAS</h2>
-                        <p id="totalRosterCountLabel" class="text-xs text-slate-300">Cargando Spartans...</p>
+                        <p id="totalRosterCountLabel" class="text-[11px] sm:text-xs text-slate-300 mt-0.5">Cargando Spartans...</p>
                     </div>
 
                     <div class="flex flex-wrap items-center gap-2">
                         <!-- Selector 4v4 / 3v3 / 2v2 integrado en el Roster -->
-                        <div class="flex items-center bg-[#030d1a] p-1 rounded border border-cyan-500/40">
-                            <button id="btnRoster4v4" type="button" onclick="setMode(8)" class="px-2.5 sm:px-3 py-1.5 rounded text-xs font-orbitron font-bold bg-cyan-500 text-black shadow">4v4 (8)</button>
-                            <button id="btnRoster3v3" type="button" onclick="setMode(6)" class="px-2.5 sm:px-3 py-1.5 rounded text-xs font-orbitron font-bold text-cyan-300 hover:text-white">3v3 (6)</button>
-                            <button id="btnRoster2v2" type="button" onclick="setMode(4)" class="px-2.5 sm:px-3 py-1.5 rounded text-xs font-orbitron font-bold text-cyan-300 hover:text-white">2v2 (4)</button>
+                        <div class="flex items-center bg-[#030d1a] p-1 rounded-lg border border-cyan-500/40">
+                            <button id="btnRoster4v4" type="button" onclick="setMode(8)" class="min-h-[38px] px-3 py-1.5 rounded text-xs font-orbitron font-bold bg-cyan-500 text-black shadow">4v4 (8)</button>
+                            <button id="btnRoster3v3" type="button" onclick="setMode(6)" class="min-h-[38px] px-3 py-1.5 rounded text-xs font-orbitron font-bold text-cyan-300 hover:text-white">3v3 (6)</button>
+                            <button id="btnRoster2v2" type="button" onclick="setMode(4)" class="min-h-[38px] px-3 py-1.5 rounded text-xs font-orbitron font-bold text-cyan-300 hover:text-white">2v2 (4)</button>
                         </div>
 
                         <button type="button" onclick="openPlayerModal()" class="hud-btn px-3.5 py-2 bg-gradient-to-r from-cyan-500 to-emerald-400 hover:from-cyan-400 hover:to-emerald-300 text-black font-orbitron font-black text-xs flex items-center gap-1.5 shadow-[0_0_15px_rgba(0,229,255,0.35)]">
@@ -2780,8 +2790,8 @@
         })();
     </script>
     <script src="rank-engine.js?v=20261206strict"></script>
-    <script src="holiday-25d-bg.js?v=20261215snow2"></script>
-    <script src="map-drone-ux.js"></script>
+    <script src="holiday-25d-bg.js?v=20261222hayabusa2"></script>
+    <script src="map-drone-ux.js?v=20261222ux2"></script>
     <script src="ai-coach.js"></script>
     <script src="map-lottery-engine.js?v=20261221hcs2"></script>
     <script src="tournament-engine.js?v=20261207win"></script>
@@ -3188,7 +3198,7 @@
                     balanceSection.classList.remove('flex');
                 }
                 if (mainGrid) {
-                    mainGrid.className = 'relative z-10 flex-1 max-w-5xl w-full mx-auto px-2.5 sm:px-6 py-4 sm:py-5 grid grid-cols-1 gap-5 sm:gap-6 pb-20 lg:pb-6 transition-all duration-300';
+                    mainGrid.className = 'relative z-10 flex-1 max-w-5xl w-full mx-auto px-2.5 sm:px-6 py-3 sm:py-4 grid grid-cols-1 gap-3 sm:gap-4 pb-3 lg:pb-6';
                 }
                 if (rosterCol) {
                     rosterCol.className = 'w-full flex flex-col gap-4';
@@ -3206,7 +3216,7 @@
                 balanceSection.classList.add('flex');
             }
             if (mainGrid) {
-                mainGrid.className = 'relative z-10 flex-1 max-w-7xl w-full mx-auto px-2.5 sm:px-6 py-4 sm:py-5 grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 pb-20 lg:pb-6 transition-all duration-300';
+                mainGrid.className = 'relative z-10 flex-1 max-w-7xl w-full mx-auto px-2.5 sm:px-6 py-3 sm:py-4 grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4 pb-3 lg:pb-6';
             }
             if (rosterCol) {
                 rosterCol.className = 'lg:col-span-7 flex flex-col gap-4';
@@ -3526,7 +3536,7 @@
             ctx.textAlign = 'right';
             ctx.fillStyle = '#38bdf8';
             ctx.font = 'bold 18px Orbitron, sans-serif';
-            ctx.fillText('UNSC TAC-OS', width - padX, footY);
+            ctx.fillText('halomatch.vercel.app • VIP', width - padX, footY);
             ctx.textAlign = 'left';
 
             return canvas;
@@ -3603,8 +3613,8 @@
                     try {
                         await navigator.share({
                             files: [file],
-                            title: `UNSC Tac-Balancer Match #${currentMatchData.code}`,
-                            text: `Escuadras ${getModeLabel(currentMatchData.mode)} • Match #${currentMatchData.code} (Dif: ${currentMatchData.diff} PTS)`
+                            title: `Halo Match • Escuadras #${currentMatchData.code}`,
+                            text: `⚡ Escuadras ${getModeLabel(currentMatchData.mode)} listas • Match #${currentMatchData.code} (Dif: ${currentMatchData.diff} PTS)\n🦅 Eagle vs 🐍 Cobra · ¿Quién se apunta a la siguiente?\n👉 halomatch.vercel.app (Skin VIP desde $5k · Torneos desde $15k)`
                         });
                         showToast('¡Tarjeta táctica compartida!', 'success');
                         return;
@@ -6482,7 +6492,7 @@
                             await navigator.share({
                                 files: [file],
                                 title: `Halo Match #${matchCode} (${fmtLabel.toUpperCase()})`,
-                                text: `Serie de mapas Match #${matchCode} (${fmtLabel.toUpperCase()})`
+                                text: `🗺️ Serie de mapas ${fmtLabel.toUpperCase()} • Match #${matchCode}\n🔥 Lista para jugar · 👉 halomatch.vercel.app (Skins VIP desde $5k)`
                             });
                             showToast('¡Tarjeta de mapas compartida!', 'success');
                             return;
@@ -6828,7 +6838,7 @@
     <!-- ========================================================= -->
     <!-- MÓDULO COMUNIDAD: PASE SPARTAN, LOBBY, TEMPORADA Y CLIPS  -->
     <!-- ========================================================= -->
-    <script src="community-hub.js?v=20261221nitro2"></script>
+    <script src="community-hub.js?v=20261222ux2"></script>
 
     <!-- ========================================================= -->
     <!-- MÓDULO V2: ESCÁNER TELEMETRÍA TRIPLE + FIREBASE CLOUD     -->

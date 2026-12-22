@@ -288,6 +288,9 @@
         document.querySelectorAll('[data-requires-google="true"]').forEach(el => {
             el.classList.toggle('hidden', !isAuthed);
         });
+        document.querySelectorAll('[data-guest-only="true"]').forEach(el => {
+            el.classList.toggle('hidden', isAuthed);
+        });
     }
 
     function renderAll() {
@@ -363,19 +366,19 @@
 
         slot.innerHTML = `
             <div id="spartanHeaderProfilePill" role="button" tabindex="0" title="Abrir Mi Perfil Spartan HCS"
-                class="inline-flex flex-wrap items-center justify-end gap-1.5 px-2.5 py-1.5 rounded-lg cursor-pointer transition ${sponsorFrameCls}">
-                <span class="relative z-10 inline-flex items-center gap-1.5 font-orbitron font-bold text-[11px] text-white">
-                    <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
-                    <span>${escapeHtml(displayName)}</span>
-                    ${sponsorPillBadge}
+                class="inline-flex items-center justify-end gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1.5 rounded-xl cursor-pointer transition-[border-color,background-color,transform] duration-150 max-w-full ${sponsorFrameCls}">
+                <span class="relative z-10 inline-flex items-center gap-1 sm:gap-1.5 font-orbitron font-bold text-[10.5px] sm:text-[11px] text-white min-w-0">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
+                    <span class="max-w-[78px] sm:max-w-[140px] truncate">${escapeHtml(displayName)}</span>
+                    ${sponsorPillBadge ? `<span class="hm-only-desktop-inline shrink-0">${sponsorPillBadge}</span>` : ''}
                     ${gamertag
-                        ? '<span class="text-[10px] text-cyan-300 font-bold">✓ Verificado</span>'
-                        : '<button type="button" id="spartanClaimTriggerBtn" class="ek-btn px-2 py-0.5 rounded bg-amber-400 text-black font-orbitron font-black text-[9px] uppercase">Vincular Tag</button>'
+                        ? '<span class="hm-only-desktop-inline text-[10px] text-cyan-300 font-bold whitespace-nowrap">✓ Verificado</span>'
+                        : '<button type="button" id="spartanClaimTriggerBtn" class="ek-btn px-1.5 py-0.5 rounded bg-amber-400 text-black font-orbitron font-black text-[9px] uppercase shrink-0">Vincular</button>'
                     }
                 </span>
-                ${badgesHtml ? `<div class="relative z-10 flex flex-wrap items-center gap-1">${badgesHtml}</div>` : ''}
-                <button type="button" id="spartanLogoutBtn" title="Cerrar sesión"
-                    class="relative z-10 ek-btn ml-1 px-1.5 py-0.5 rounded bg-slate-800/80 hover:bg-rose-500/25 border border-slate-700 hover:border-rose-400/50 text-slate-300 hover:text-rose-200 text-[10px] font-orbitron">
+                ${badgesHtml ? `<div class="hm-only-desktop-flex relative z-10 flex-wrap items-center gap-1">${badgesHtml}</div>` : ''}
+                <button type="button" id="spartanLogoutBtn" title="Cerrar sesión" aria-label="Cerrar sesión"
+                    class="relative z-10 ek-btn ml-0.5 w-7 h-7 sm:w-auto sm:h-auto sm:px-1.5 sm:py-0.5 rounded-lg bg-slate-800/80 hover:bg-rose-500/25 border border-slate-700 hover:border-rose-400/50 text-slate-300 hover:text-rose-200 text-[10px] font-orbitron inline-flex items-center justify-center shrink-0">
                     <i class="fa-solid fa-right-from-bracket"></i>
                 </button>
             </div>
@@ -470,10 +473,10 @@
                     <button type="button" data-close-dyn="googleNotConfiguredModal" class="text-slate-400 hover:text-white text-lg leading-none">&times;</button>
                 </div>
                 <div class="space-y-2.5 text-sm text-slate-200 leading-relaxed">
-                    <p>El inicio de sesión con Google todavía no está activado en este servidor. El administrador debe añadir la variable de entorno <code class="px-1.5 py-0.5 rounded bg-[#05162b] border border-cyan-500/30 text-amber-300 text-xs">GOOGLE_CLIENT_ID</code> en Vercel.</p>
+                    <p>El acceso con Google está temporalmente en mantenimiento. Inténtalo nuevamente en unos minutos o entra con Discord.</p>
                     <p class="text-xs text-cyan-200/90 bg-[#05162b] border border-cyan-500/30 rounded-lg p-3">
                         <i class="fa-solid fa-shield-halved text-emerald-400 mr-1.5"></i>
-                        <strong>Registro 100% opcional:</strong> puedes seguir usando el Balanceador, Torneos, Tribunal, Callouts, Coach IA y «¿Quién juega hoy?» sin crear cuenta.
+                        <strong>Registro 100% opcional:</strong> puedes seguir usando el Balanceador, Callouts y el Salón de la Fama sin crear cuenta.
                     </p>
                 </div>
                 <div class="flex justify-end">
@@ -494,21 +497,12 @@
             <div class="w-full max-w-md rounded-xl bg-[#041020] border border-indigo-400/50 p-5 shadow-[0_0_32px_rgba(88,101,242,0.25)] space-y-4">
                 <div class="flex items-center justify-between border-b border-indigo-500/25 pb-2.5">
                     <h3 class="font-orbitron font-black text-sm text-indigo-300 flex items-center gap-2">
-                        <i class="fa-brands fa-discord text-[#5865F2]"></i> DISCORD OAUTH2 (CONFIGURACIÓN)
+                        <i class="fa-brands fa-discord text-[#5865F2]"></i> ACCESO CON DISCORD
                     </h3>
                     <button type="button" data-close-dyn="discordNotConfiguredModal" class="text-slate-400 hover:text-white text-lg leading-none">&times;</button>
                 </div>
                 <div class="space-y-2.5 text-xs text-slate-200 leading-relaxed">
-                    <p>Para activar <strong>Continuar con Discord</strong>, el administrador debe añadir en Vercel (y <code class="text-amber-300">.env.local</code>) estas 2 variables:</p>
-                    <div class="p-2.5 rounded-lg bg-[#05162b] border border-indigo-500/35 font-mono text-[11px] text-amber-300 space-y-1">
-                        <div>DISCORD_CLIENT_ID</div>
-                        <div>DISCORD_CLIENT_SECRET</div>
-                    </div>
-                    <p>Y registrar estas <strong>Redirect URIs</strong> en Discord Developer Portal → OAuth2:</p>
-                    <div class="p-2.5 rounded-lg bg-[#05162b] border border-cyan-500/30 font-mono text-[10px] text-cyan-200 space-y-1 break-all">
-                        <div>http://localhost:3005/api/auth-google?provider=discord&amp;step=callback</div>
-                        <div>https://halomatch.vercel.app/api/auth-google?provider=discord&amp;step=callback</div>
-                    </div>
+                    <p>El acceso rápido con <strong>Discord</strong> está temporalmente en mantenimiento. Puedes ingresar con Google o continuar usando el Balanceador sin cuenta.</p>
                 </div>
                 <div class="flex flex-wrap justify-end gap-2">
                     ${state.googleConfigured ? `
@@ -3254,7 +3248,7 @@ ${Array.isArray(latest.teamEagle) && latest.teamEagle.length ? `> 🔵 **Equipo 
         renderSpartanProfileModal,
         renderSidebarProfileButton,
         refreshSponsorMotion: () => {
-            renderAuthHeader();
+            renderHeaderSpartanPass();
             renderSidebarProfileButton();
             const profModal = document.getElementById('spartanProfileModal');
             if (profModal && !profModal.classList.contains('hidden')) {
