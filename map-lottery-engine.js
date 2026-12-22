@@ -164,70 +164,82 @@
 
         const modeKeys = Array.from(objByMode.keys());
 
-        // Intenta armar una serie Bo5 HCS óptima:
+        // Regla oficial Bo5 4v4 HCS:
         //   - Orden estricto: 01 Objetivo · 02 Slayer · 03 Objetivo · 04 Objetivo · 05 Slayer
-        //   - 3 modos Objetivo distintos entre sí
-        //   - 5 MAPAS 100% DISTINTOS (cero repetición de mapa en la misma serie)
-        //   - Evita repetir exactamente el mismo Juego 1 que el sorteo anterior
+        //   - 3 modos Objetivo distintos entre sí (nunca repite modo en objetivos)
+        //   - 2 mapas Slayer distintos entre sí (nunca repite mapa en Slayer)
+        //   - Sí puede salir el mismo mapa hasta 2 veces en la serie siempre que sean modos distintos
+        //     (nunca 3 veces el mismo mapa y nunca dos juegos seguidos en el mismo mapa)
+        //   - Evita abrir dos sorteos consecutivos con exactamente el mismo Juego 1
         let bestSequence = null;
 
-        for (let attempt = 0; attempt < 24; attempt++) {
+        for (let attempt = 0; attempt < 40; attempt++) {
             const chosenObjModes = fisherYatesShuffle(modeKeys, rng).slice(0, 3);
-            // Resolver primero los modos con menos mapas (ej. ST) para no quedarse sin candidatos únicos
-            const modesByScarcity = chosenObjModes
-                .slice()
-                .sort((a, b) => objByMode.get(a).length - objByMode.get(b).length);
+            const mapCounts = new Map();
+            const pickedObjs = [];
+            let valid = true;
 
-            const usedMapNames = new Set();
-            const pickedObjMap = new Map();
-            let validObj = true;
-
-            for (const mode of modesByScarcity) {
-                const freshCandidates = fisherYatesShuffle(
-                    objByMode.get(mode).filter((c) => !usedMapNames.has(c.mapName.toUpperCase())),
+            // 1. Elegir 3 Objetivos de modos distintos (máx 2 veces el mismo mapa en toda la serie)
+            for (const mode of chosenObjModes) {
+                const candidates = fisherYatesShuffle(
+                    objByMode.get(mode).filter((c) => (mapCounts.get(c.mapName.toUpperCase()) || 0) < 2),
                     rng
                 );
-                if (freshCandidates.length === 0) {
-                    validObj = false;
+                if (candidates.length === 0) {
+                    valid = false;
                     break;
                 }
-                const pick = freshCandidates[0];
-                usedMapNames.add(pick.mapName.toUpperCase());
-                pickedObjMap.set(mode, pick);
+                const pick = candidates[0];
+                const mk = pick.mapName.toUpperCase();
+                mapCounts.set(mk, (mapCounts.get(mk) || 0) + 1);
+                pickedObjs.push(pick);
             }
-            if (!validObj) continue;
+            if (!valid) continue;
 
-            // Elegir 2 Slayers cuyos mapas tampoco se hayan usado en los 3 Objetivos
-            const freshSlayers = fisherYatesShuffle(
-                allSlayers.filter((s) => !usedMapNames.has(s.mapName.toUpperCase())),
+            // 2. Elegir 2 Slayers de mapas distintos entre sí, respetando el tope de máx 2 apariciones por mapa en la serie
+            const slayerCandidates = fisherYatesShuffle(
+                allSlayers.filter((s) => (mapCounts.get(s.mapName.toUpperCase()) || 0) < 2),
                 rng
             );
-            if (freshSlayers.length < 2) continue;
+            if (slayerCandidates.length < 2) continue;
+            const pickedSlayers = [slayerCandidates[0], slayerCandidates[1]];
 
-            // Volver a barajar el orden de los 3 Objetivos para que ningún modo quede fijo en el slot 01
-            const orderedObjs = fisherYatesShuffle(
-                chosenObjModes.map((m) => pickedObjMap.get(m)),
-                rng
-            );
-
-            // Si coincide con el Juego 1 del sorteo inmediatamente anterior, rotar otro Objetivo al frente
-            if (avoidOpeningId && orderedObjs[0].id === avoidOpeningId && orderedObjs.length > 1) {
-                const swapIdx = orderedObjs.findIndex((o) => o.id !== avoidOpeningId);
-                if (swapIdx > 0) {
-                    const tmp = orderedObjs[0];
-                    orderedObjs[0] = orderedObjs[swapIdx];
-                    orderedObjs[swapIdx] = tmp;
-                }
-            }
-
-            bestSequence = [
-                { item: orderedObjs[0], slotType: 'OBJECTIVE' },
-                { item: freshSlayers[0], slotType: 'SLAYER' },
-                { item: orderedObjs[1], slotType: 'OBJECTIVE' },
-                { item: orderedObjs[2], slotType: 'OBJECTIVE' },
-                { item: freshSlayers[1], slotType: 'SLAYER' }
+            // 3. Armar secuencia Bo5 evitando 2 juegos seguidos en el mismo mapa (y evitando repetir Juego 1 del sorteo previo)
+            const objPerms = [
+                [0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]
             ];
-            break;
+            const slayerPerms = [[0, 1], [1, 0]];
+            let arranged = null;
+
+            for (const op of fisherYatesShuffle(objPerms, rng)) {
+                for (const sp of fisherYatesShuffle(slayerPerms, rng)) {
+                    const cand = [
+                        { item: pickedObjs[op[0]], slotType: 'OBJECTIVE' },
+                        { item: pickedSlayers[sp[0]], slotType: 'SLAYER' },
+                        { item: pickedObjs[op[1]], slotType: 'OBJECTIVE' },
+                        { item: pickedObjs[op[2]], slotType: 'OBJECTIVE' },
+                        { item: pickedSlayers[sp[1]], slotType: 'SLAYER' }
+                    ];
+                    // Verificar que no haya 2 juegos consecutivos en el mismo mapa
+                    let hasConsecSameMap = false;
+                    for (let k = 1; k < cand.length; k++) {
+                        if (cand[k].item.mapName.toUpperCase() === cand[k - 1].item.mapName.toUpperCase()) {
+                            hasConsecSameMap = true;
+                            break;
+                        }
+                    }
+                    if (hasConsecSameMap) continue;
+                    if (avoidOpeningId && cand[0].item.id === avoidOpeningId) continue;
+                    arranged = cand;
+                    break;
+                }
+                if (arranged) break;
+            }
+
+            if (arranged) {
+                bestSequence = arranged;
+                break;
+            }
         }
 
         // Respaldo seguro en caso extremo de un pool pequeño personalizado
