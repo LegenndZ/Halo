@@ -10,10 +10,23 @@
     const OBJECTIVE_MODES = ['KOTH', 'ST', 'ODDBALL', 'CTF'];
     const SLAYER_MODE = 'SLAYER';
     const COPY_SUFFIX_RE = /(?:\s*[-_]\s*copia|\s+copia|\s*[-_]\s*copy|\s+copy|\s*\(\d+\))(?=\.[^.]+$)/i;
+    const _lastOpeningIdByFormat = new Map();
+
+    function cryptoRandom() {
+        try {
+            const c = typeof globalThis !== 'undefined' && globalThis.crypto;
+            if (c && typeof c.getRandomValues === 'function') {
+                const buf = new Uint32Array(1);
+                c.getRandomValues(buf);
+                return buf[0] / 4294967296;
+            }
+        } catch (e) {}
+        return Math.random();
+    }
 
     function fisherYatesShuffle(arr, rng) {
         const copy = arr.slice();
-        const rand = typeof rng === 'function' ? rng : Math.random;
+        const rand = typeof rng === 'function' ? rng : cryptoRandom;
         for (let i = copy.length - 1; i > 0; i--) {
             const j = Math.floor(rand() * (i + 1));
             const tmp = copy[i];
@@ -139,12 +152,8 @@
         }));
     }
 
-    function drawFourVFourFive(pool, rng) {
-        const slayers = fisherYatesShuffle(
-            pool.filter((m) => m.mode === SLAYER_MODE),
-            rng
-        );
-
+    function drawFourVFourFive(pool, rng, avoidOpeningId) {
+        const allSlayers = pool.filter((m) => m.mode === SLAYER_MODE);
         const objByMode = new Map();
         for (const item of pool) {
             if (OBJECTIVE_MODES.includes(item.mode)) {
@@ -153,25 +162,89 @@
             }
         }
 
-        const availableObjModes = fisherYatesShuffle(Array.from(objByMode.keys()), rng);
-        const chosenObjModes = availableObjModes.slice(0, 3);
+        const modeKeys = Array.from(objByMode.keys());
 
-        const objPicks = chosenObjModes.map((mode) => {
-            const candidates = fisherYatesShuffle(objByMode.get(mode), rng);
-            return candidates[0];
-        });
+        // Intenta armar una serie Bo5 HCS óptima:
+        //   - Orden estricto: 01 Objetivo · 02 Slayer · 03 Objetivo · 04 Objetivo · 05 Slayer
+        //   - 3 modos Objetivo distintos entre sí
+        //   - 5 MAPAS 100% DISTINTOS (cero repetición de mapa en la misma serie)
+        //   - Evita repetir exactamente el mismo Juego 1 que el sorteo anterior
+        let bestSequence = null;
 
-        // Orden obligatorio 4v4:
-        // 01 Objetivo, 02 Slayer, 03 Objetivo, 04 Objetivo, 05 Slayer
-        const sequence = [
-            { item: objPicks[0], slotType: 'OBJECTIVE' },
-            { item: slayers[0], slotType: 'SLAYER' },
-            { item: objPicks[1], slotType: 'OBJECTIVE' },
-            { item: objPicks[2], slotType: 'OBJECTIVE' },
-            { item: slayers[1], slotType: 'SLAYER' }
-        ];
+        for (let attempt = 0; attempt < 24; attempt++) {
+            const chosenObjModes = fisherYatesShuffle(modeKeys, rng).slice(0, 3);
+            // Resolver primero los modos con menos mapas (ej. ST) para no quedarse sin candidatos únicos
+            const modesByScarcity = chosenObjModes
+                .slice()
+                .sort((a, b) => objByMode.get(a).length - objByMode.get(b).length);
 
-        return sequence.map((entry, idx) => ({
+            const usedMapNames = new Set();
+            const pickedObjMap = new Map();
+            let validObj = true;
+
+            for (const mode of modesByScarcity) {
+                const freshCandidates = fisherYatesShuffle(
+                    objByMode.get(mode).filter((c) => !usedMapNames.has(c.mapName.toUpperCase())),
+                    rng
+                );
+                if (freshCandidates.length === 0) {
+                    validObj = false;
+                    break;
+                }
+                const pick = freshCandidates[0];
+                usedMapNames.add(pick.mapName.toUpperCase());
+                pickedObjMap.set(mode, pick);
+            }
+            if (!validObj) continue;
+
+            // Elegir 2 Slayers cuyos mapas tampoco se hayan usado en los 3 Objetivos
+            const freshSlayers = fisherYatesShuffle(
+                allSlayers.filter((s) => !usedMapNames.has(s.mapName.toUpperCase())),
+                rng
+            );
+            if (freshSlayers.length < 2) continue;
+
+            // Volver a barajar el orden de los 3 Objetivos para que ningún modo quede fijo en el slot 01
+            const orderedObjs = fisherYatesShuffle(
+                chosenObjModes.map((m) => pickedObjMap.get(m)),
+                rng
+            );
+
+            // Si coincide con el Juego 1 del sorteo inmediatamente anterior, rotar otro Objetivo al frente
+            if (avoidOpeningId && orderedObjs[0].id === avoidOpeningId && orderedObjs.length > 1) {
+                const swapIdx = orderedObjs.findIndex((o) => o.id !== avoidOpeningId);
+                if (swapIdx > 0) {
+                    const tmp = orderedObjs[0];
+                    orderedObjs[0] = orderedObjs[swapIdx];
+                    orderedObjs[swapIdx] = tmp;
+                }
+            }
+
+            bestSequence = [
+                { item: orderedObjs[0], slotType: 'OBJECTIVE' },
+                { item: freshSlayers[0], slotType: 'SLAYER' },
+                { item: orderedObjs[1], slotType: 'OBJECTIVE' },
+                { item: orderedObjs[2], slotType: 'OBJECTIVE' },
+                { item: freshSlayers[1], slotType: 'SLAYER' }
+            ];
+            break;
+        }
+
+        // Respaldo seguro en caso extremo de un pool pequeño personalizado
+        if (!bestSequence) {
+            const slayers = fisherYatesShuffle(allSlayers, rng);
+            const chosenObjModes = fisherYatesShuffle(modeKeys, rng).slice(0, 3);
+            const objPicks = chosenObjModes.map((mode) => fisherYatesShuffle(objByMode.get(mode), rng)[0]);
+            bestSequence = [
+                { item: objPicks[0], slotType: 'OBJECTIVE' },
+                { item: slayers[0], slotType: 'SLAYER' },
+                { item: objPicks[1], slotType: 'OBJECTIVE' },
+                { item: objPicks[2], slotType: 'OBJECTIVE' },
+                { item: slayers[1], slotType: 'SLAYER' }
+            ];
+        }
+
+        return bestSequence.map((entry, idx) => ({
             slot: idx + 1,
             slotLabel: String(idx + 1).padStart(2, '0'),
             slotType: entry.slotType,
@@ -181,13 +254,19 @@
 
     function drawMaps(manifest, format, options) {
         const formatKey = normalizeFormat(format);
-        const rng = options && typeof options.rng === 'function' ? options.rng : Math.random;
+        const hasCustomRng = Boolean(options && typeof options.rng === 'function');
+        const rng = hasCustomRng ? options.rng : cryptoRandom;
         const pool = filterPoolForFormat(manifest, formatKey);
         validatePool(formatKey, pool);
 
+        const avoidOpeningId = hasCustomRng ? null : (_lastOpeningIdByFormat.get(formatKey) || null);
         const series = formatKey === '4v4'
-            ? drawFourVFourFive(pool, rng)
+            ? drawFourVFourFive(pool, rng, avoidOpeningId)
             : drawSimpleFive(pool, formatKey, rng);
+
+        if (!hasCustomRng && series.length > 0 && series[0].id) {
+            _lastOpeningIdByFormat.set(formatKey, series[0].id);
+        }
 
         return {
             format: formatKey,
